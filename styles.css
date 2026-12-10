@@ -1,0 +1,60 @@
+/* 全站色彩與版面基礎設定 */
+:root {
+  color-scheme: light;
+  --page: #f5f4f0;
+  --surface: #fff;
+  --ink: #252722;
+  --muted: #777b72;
+  --line: #e8e8e1;
+  --accent: #526b5b;
+  --accent-soft: #edf2ed;
+  --shadow: 0 22px 70px rgba(37, 39, 34, .07);
+  font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-width: 320px; min-height: 100vh;
+  background: radial-gradient(circle at 12% 18%, rgba(218,225,214,.42), transparent 30rem), var(--page);
+  color: var(--ink);
+}
+button { font: inherit; }
+.page-shell { width: min(1120px, calc(100% - 48px)); min-height: 100vh; margin: 0 auto; display: flex; flex-direction: column; }
+.topbar { height: 88px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(37,39,34,.08); }
+.brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 650; letter-spacing: .02em; }
+.brand-mark { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 9px; background: var(--accent); color: #fff; font: 19px Georgia, serif; }
+.environment, .eyebrow { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .16em; }
+.login-layout { flex: 1; display: grid; grid-template-columns: minmax(0,1fr) minmax(340px,430px); align-items: center; gap: clamp(48px,9vw,130px); padding: 76px 5.5%; }
+.intro h1 { margin: 18px 0 22px; font-size: clamp(34px,4.5vw,52px); line-height: 1.32; letter-spacing: -.045em; font-weight: 600; }
+.intro-copy { max-width: 440px; color: var(--muted); font-size: 15px; line-height: 1.95; }
+.feature-list { display: grid; gap: 17px; margin-top: 42px; color: #555b52; font-size: 13px; }
+.feature-list > div { display: flex; align-items: center; gap: 12px; }
+.feature-dot { width: 7px; height: 7px; border-radius: 50%; background: #8b9b88; }
+.login-card { padding: 38px; border: 1px solid rgba(37,39,34,.07); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
+.card-heading h2 { margin: 12px 0 8px; font-size: 24px; font-weight: 600; letter-spacing: -.025em; }
+.card-heading > p:last-child { margin: 0; color: var(--muted); font-size: 13px; }
+.google-signin { min-height: 46px; margin-top: 30px; display: flex; justify-content: center; }
+.status { min-height: 20px; margin: 16px 0 0; color: var(--muted); text-align: center; font-size: 12px; line-height: 1.7; }
+.status[data-state="error"] { color: #a64c43; }
+.status[data-state="success"] { color: var(--accent); }
+.account-panel { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfa; }
+.account-panel[hidden] { display: none; }
+.account-avatar { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.account-details { min-width: 0; display: grid; gap: 3px; flex: 1; }
+.account-details strong { font-size: 12px; font-weight: 650; }
+.account-details span { overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
+.text-button { padding: 6px 0 6px 8px; border: 0; background: transparent; color: var(--accent); cursor: pointer; font-size: 11px; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 29px 0 14px; color: #969a91; font-size: 10px; }
+.divider::before, .divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.security-note, .api-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.8; }
+.api-note { margin-top: 12px; color: #8a7651; }
+.footer { min-height: 64px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(37,39,34,.08); color: #8a8e85; font-size: 10px; letter-spacing: .03em; }
+@media (max-width: 760px) {
+  .page-shell { width: min(100% - 36px, 520px); }
+  .topbar { height: 70px; }
+  .environment { font-size: 8px; }
+  .login-layout { grid-template-columns: 1fr; gap: 34px; padding: 54px 0 48px; }
+  .intro h1 { font-size: 36px; }
+  .feature-list { margin-top: 25px; gap: 12px; }
+  .login-card { padding: 28px 22px; }
+  .footer { gap: 12px; font-size: 9px; }
+}
