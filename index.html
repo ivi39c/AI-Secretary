@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="description" content="AI Secretary 系統入口">
+  <title>AI Secretary｜系統入口</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="AI Secretary 首頁">
+        <span class="brand-mark">A</span><span>AI Secretary</span>
+      </a>
+      <span class="environment">SECURE WORKSPACE</span>
+    </header>
+
+    <section class="login-layout" aria-labelledby="page-title">
+      <div class="intro">
+        <p class="eyebrow">PERSONAL WORKSPACE</p>
+        <h1 id="page-title">讓日常協作，<br>有一個清晰的入口。</h1>
+        <p class="intro-copy">集中管理聯絡名單、互動紀錄與後續提醒。請使用已授權的 Google 帳號登入。</p>
+        <div class="feature-list" aria-label="系統功能">
+          <div><span class="feature-dot"></span>聯絡人與 CRM 管理</div>
+          <div><span class="feature-dot"></span>團隊權限與身份驗證</div>
+          <div><span class="feature-dot"></span>互動紀錄與跟進提醒</div>
+        </div>
+      </div>
+
+      <section class="login-card" aria-labelledby="login-title">
+        <div class="card-heading">
+          <p class="eyebrow">WELCOME BACK</p>
+          <h2 id="login-title">登入工作空間</h2>
+          <p>使用 Google 帳號繼續</p>
+        </div>
+        <div id="google-signin" class="google-signin" aria-label="Google 登入"></div>
+        <p id="status" class="status" role="status" aria-live="polite">正在準備 Google 登入…</p>
+
+        <section id="account-panel" class="account-panel" hidden>
+          <div class="account-avatar" aria-hidden="true">✓</div>
+          <div class="account-details">
+            <strong id="account-name">已登入</strong>
+            <span id="account-email"></span>
+          </div>
+          <button id="signout-button" class="text-button" type="button">登出</button>
+        </section>
+
+        <div class="divider"><span>安全提醒</span></div>
+        <p class="security-note">登入憑證僅暫存在目前頁面的記憶體中。關閉或重新整理頁面後，需要重新登入。</p>
+        <p class="api-note">後端 API 串接正在進行安全性調整，名單讀取功能尚未開放。</p>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <span>AI Secretary</span><span>Private workspace · Access controlled</span>
+    </footer>
+  </main>
+</body>
+</html>
