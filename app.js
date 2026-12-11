@@ -14,6 +14,11 @@
   const backendTestButton = document.getElementById("backend-test-button");
   const backendTestStatus = document.getElementById("backend-test-status");
   const backendTestOutput = document.getElementById("backend-test-output");
+  const bindingPanel = document.getElementById("binding-panel");
+  const bindingCodeInput = document.getElementById("binding-code");
+  const bindingButton = document.getElementById("binding-button");
+  const bindingStatus = document.getElementById("binding-status");
+  const bindingOutput = document.getElementById("binding-output");
 
   // 統一更新登入狀態文字與狀態樣式。
   function setStatus(message, state) {
@@ -35,8 +40,89 @@
     accountEmailElement.textContent = "";
     accountPanel.hidden = true;
     backendTestPanel.hidden = true;
+    bindingPanel.hidden = true;
+    bindingButton.disabled = false;
+    bindingCodeInput.value = "";
+    setBindingResult("登入核准的 Google 帳號後即可進行綁定。", "info", "");
     backendTestButton.disabled = false;
     setBackendTestResult("登入後可手動執行身份驗證測試。", "info", "");
+  }
+
+  // 更新身份綁定結果；刻意不顯示 Google sub 或任何 Token。
+  function setBindingResult(message, state, output) {
+    bindingStatus.textContent = message;
+    bindingStatus.dataset.state = state || "info";
+    bindingOutput.textContent = output || "";
+  }
+
+  // 呼叫後端 bind_google_identity，Member_ID 與 Role 完全由後端決定。
+  async function runM001Binding() {
+    const config = window.AI_SECRETARY_CONFIG;
+    const bindingCode = bindingCodeInput.value.trim();
+
+    if (!idToken) {
+      setBindingResult("登入狀態已失效，請重新登入。", "error", "");
+      return;
+    }
+    if (!bindingCode) {
+      setBindingResult("請輸入一次性綁定碼。", "error", "");
+      return;
+    }
+    if (!config || !config.apiUrl) {
+      setBindingResult("缺少 Apps Script API URL 設定。", "error", "");
+      return;
+    }
+
+    bindingButton.disabled = true;
+    setBindingResult("正在向後端驗證 Google 身份與一次性綁定碼……", "info", "");
+
+    try {
+      // Token 與綁定碼只透過 HTTPS POST body 傳送，不放入網址或瀏覽器儲存空間。
+      const response = await fetch(config.apiUrl, {
+        method: "POST",
+        mode: "cors",
+        redirect: "follow",
+        cache: "no-store",
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "bind_google_identity",
+          idToken: idToken,
+          bindingCode: bindingCode
+        })
+      });
+
+      const responseText = await response.text();
+      let result;
+      try {
+        result = JSON.parse(responseText);
+      } catch (parseError) {
+        setBindingResult("後端有回應，但內容不是可解析的 JSON。", "error", responseText.slice(0, 3000));
+        return;
+      }
+
+      if (response.ok && result && result.ok === true && result.binding) {
+        // 僅顯示非敏感摘要，不顯示 sub。
+        const summary = {
+          memberId: result.binding.memberId,
+          email: result.binding.email,
+          role: result.binding.role,
+          status: result.binding.status,
+          binding: result.binding.binding
+        };
+        setBindingResult("Google 身份綁定成功。請接著執行 auth_test 驗證。", "success", JSON.stringify(summary, null, 2));
+      } else {
+        const message = (result && (result.message || result.error || result.code)) || ("HTTP " + response.status);
+        setBindingResult("身份綁定未完成：" + message, "error", JSON.stringify(result, null, 2));
+      }
+    } catch (error) {
+      const detail = error && error.message ? error.message : String(error);
+      setBindingResult("瀏覽器無法讀取後端回應，請同時檢查 Apps Script 執行項目。", "error", detail);
+    } finally {
+      // 不論成功或失敗，都清空輸入欄位，避免綁定碼留在頁面上。
+      bindingCodeInput.value = "";
+      bindingButton.disabled = false;
+    }
   }
 
   // 接收 Google 登入回傳的 ID Token，僅解析 Email 用於畫面顯示。
@@ -60,6 +146,7 @@
       document.getElementById("account-name").textContent = "Google 帳號已登入";
       accountPanel.hidden = false;
       backendTestPanel.hidden = false;
+      bindingPanel.hidden = false;
       setBackendTestResult("尚未呼叫後端。按下按鈕後才會送出 ID Token。", "info", "");
       setStatus("Google 登入成功。可以進行後端身份驗證測試。", "success");
     } catch (error) {
@@ -189,6 +276,9 @@
 
   // 手動觸發後端身份驗證，不會呼叫 listPeople 或讀取 CRM。
   backendTestButton.addEventListener("click", runBackendAuthTest);
+
+  // 手動觸發 M001 首次身份綁定。
+  bindingButton.addEventListener("click", runM001Binding);
 
   // 登出時清除本頁憑證，並停用 Google 自動選取。
   signOutButton.addEventListener("click", function () {
