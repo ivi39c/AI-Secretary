@@ -19,6 +19,13 @@
   const bindingButton = document.getElementById("binding-button");
   const bindingStatus = document.getElementById("binding-status");
   const bindingOutput = document.getElementById("binding-output");
+  const crmSmokePanel = document.getElementById("crm-smoke-panel");
+  const crmSmokeButton = document.getElementById("crm-smoke-button");
+  const crmSmokeStatus = document.getElementById("crm-smoke-status");
+  const crmSmokeOutput = document.getElementById("crm-smoke-output");
+
+  // 只有最近一次 auth_test 成功確認的 principal 才能解鎖 CRM 測試。
+  let authenticatedPrincipal = null;
 
   // 統一更新登入狀態文字與狀態樣式。
   function setStatus(message, state) {
@@ -41,11 +48,22 @@
     accountPanel.hidden = true;
     backendTestPanel.hidden = true;
     bindingPanel.hidden = true;
+    crmSmokePanel.hidden = true;
+    crmSmokeButton.disabled = true;
+    authenticatedPrincipal = null;
+    setCrmSmokeResult("完成身份驗證後才能執行。", "info", "");
     bindingButton.disabled = false;
     bindingCodeInput.value = "";
     setBindingResult("登入核准的 Google 帳號後即可進行綁定。", "info", "");
     backendTestButton.disabled = false;
     setBackendTestResult("登入後可手動執行身份驗證測試。", "info", "");
+  }
+
+  // 更新 CRM 只讀測試結果，畫面以純文字呈現 API 回應。
+  function setCrmSmokeResult(message, state, output) {
+    crmSmokeStatus.textContent = message;
+    crmSmokeStatus.dataset.state = state || "info";
+    crmSmokeOutput.textContent = output || "";
   }
 
   // 更新身份綁定結果；刻意不顯示 Google sub 或任何 Token。
@@ -147,6 +165,10 @@
       accountPanel.hidden = false;
       backendTestPanel.hidden = false;
       bindingPanel.hidden = false;
+      crmSmokePanel.hidden = true;
+      crmSmokeButton.disabled = true;
+      authenticatedPrincipal = null;
+      setCrmSmokeResult("完成身份驗證後才能執行。", "info", "");
       setBackendTestResult("尚未呼叫後端。按下按鈕後才會送出 ID Token。", "info", "");
       setStatus("Google 登入成功。可以進行後端身份驗證測試。", "success");
     } catch (error) {
@@ -168,6 +190,12 @@
       setBackendTestResult("缺少 Apps Script API URL 設定。", "error", "");
       return;
     }
+
+    // 每次重新驗證前先撤銷舊的前端測試資格，避免沿用過期 principal。
+    authenticatedPrincipal = null;
+    crmSmokePanel.hidden = true;
+    crmSmokeButton.disabled = true;
+    setCrmSmokeResult("等待本次身份驗證結果。", "info", "");
 
     backendTestButton.disabled = true;
     setBackendTestResult("正在將 ID Token 傳送至 Staging 後端驗證……", "info", "");
@@ -206,7 +234,22 @@
 
       // Apps Script 可能以 HTTP 200 回傳應用層錯誤，需同時檢查 JSON 的 ok。
       const output = JSON.stringify(result, null, 2);
-      if (response.ok && result && result.ok === true) {
+      if (response.ok && result && result.ok === true && result.principal) {
+        authenticatedPrincipal = result.principal;
+        const isM001Admin =
+          authenticatedPrincipal.userId === "M001" &&
+          authenticatedPrincipal.role === "ADMIN" &&
+          authenticatedPrincipal.status === "ACTIVE";
+
+        crmSmokePanel.hidden = !isM001Admin;
+        crmSmokeButton.disabled = !isM001Admin;
+        setCrmSmokeResult(
+          isM001Admin
+            ? "身份確認為 M001 ADMIN。可手動執行自己的 CRM 只讀測試。"
+            : "目前身份不是 M001 ACTIVE ADMIN，已停用此測試。",
+          isM001Admin ? "success" : "error",
+          ""
+        );
         setBackendTestResult(
           "後端身份驗證成功。這次測試沒有讀取或修改 CRM。",
           "success",
@@ -234,6 +277,73 @@
       );
     } finally {
       backendTestButton.disabled = false;
+    }
+  }
+
+  // 僅允許已驗證的 M001 ADMIN 讀取自己的 CRM，最多 10 筆。
+  async function runM001CrmSmokeTest() {
+    const config = window.AI_SECRETARY_CONFIG;
+
+    if (!idToken || !authenticatedPrincipal ||
+        authenticatedPrincipal.userId !== "M001" ||
+        authenticatedPrincipal.role !== "ADMIN" ||
+        authenticatedPrincipal.status !== "ACTIVE") {
+      setCrmSmokeResult("尚未確認 M001 ACTIVE ADMIN 身份，拒絕執行。", "error", "");
+      return;
+    }
+    if (!config || !config.apiUrl) {
+      setCrmSmokeResult("缺少 Apps Script API URL 設定。", "error", "");
+      return;
+    }
+
+    crmSmokeButton.disabled = true;
+    setCrmSmokeResult("正在讀取 M001 CRM，最多 10 筆……", "info", "");
+
+    try {
+      const response = await fetch(config.apiUrl, {
+        method: "POST",
+        mode: "cors",
+        redirect: "follow",
+        cache: "no-store",
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "listPeople",
+          idToken: idToken,
+          ownerId: "M001",
+          limit: 10,
+          offset: 0
+        })
+      });
+
+      const responseText = await response.text();
+      let result;
+      try {
+        result = JSON.parse(responseText);
+      } catch (parseError) {
+        setCrmSmokeResult("後端回應不是可解析的 JSON。", "error", responseText.slice(0, 3000));
+        return;
+      }
+
+      if (response.ok && result && result.ok === true) {
+        setCrmSmokeResult(
+          "M001 CRM 讀取成功。此結果僅代表本人 CRM 的讀取路徑通過。",
+          "success",
+          JSON.stringify(result, null, 2)
+        );
+      } else {
+        const message = (result && (result.error || result.code)) || ("HTTP " + response.status);
+        setCrmSmokeResult("CRM 讀取未通過：" + message, "error", JSON.stringify(result, null, 2));
+      }
+    } catch (error) {
+      const detail = error && error.message ? error.message : String(error);
+      setCrmSmokeResult(
+        "瀏覽器無法讀取後端回應，請檢查 CORS 與 Apps Script 執行項目。",
+        "error",
+        detail
+      );
+    } finally {
+      crmSmokeButton.disabled = false;
     }
   }
 
@@ -279,6 +389,9 @@
 
   // 手動觸發 M001 首次身份綁定。
   bindingButton.addEventListener("click", runM001Binding);
+
+  // 手動觸發 M001 CRM 只讀驗收。
+  crmSmokeButton.addEventListener("click", runM001CrmSmokeTest);
 
   // 登出時清除本頁憑證，並停用 Google 自動選取。
   signOutButton.addEventListener("click", function () {
