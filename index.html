@@ -62,6 +62,22 @@
           <p class="backend-test-note">此測試只驗證身份，不會呼叫 listPeople，也不會讀取或修改 CRM。ID Token 僅在目前頁面的記憶體中暫存。</p>
         </section>
 
+        <section id="binding-panel" class="binding-panel" hidden aria-labelledby="binding-title">
+          <div class="binding-heading">
+            <p class="eyebrow">FIRST-TIME IDENTITY BINDING</p>
+            <h3 id="binding-title">綁定 M001 Google 身份</h3>
+            <p>請使用已核准的 Google 帳號，輸入管理員在 Apps Script 後端產生的一次性綁定碼。</p>
+          </div>
+          <label class="binding-label" for="binding-code">一次性綁定碼</label>
+          <input id="binding-code" class="binding-input" type="password" inputmode="text"
+            autocomplete="one-time-code" spellcheck="false" autocapitalize="off"
+            placeholder="輸入一次性綁定碼">
+          <button id="binding-button" class="primary-button" type="button">綁定 Google 身份</button>
+          <p id="binding-status" class="backend-test-status" role="status" aria-live="polite">登入核准的 Google 帳號後即可進行綁定。</p>
+          <pre id="binding-output" class="backend-test-output" aria-live="polite"></pre>
+          <p class="backend-test-note">綁定碼只會透過 HTTPS 傳送至 Apps Script，不會儲存在瀏覽器儲存空間。成功後請重新執行身份驗證測試。</p>
+        </section>
+
         <div class="divider"><span>安全提醒</span></div>
         <p class="security-note">登入憑證僅暫存在目前頁面的記憶體中。關閉或重新整理頁面後，需要重新登入。</p>
         <p class="api-note">目前僅開放 Staging 身份驗證測試，CRM 名單讀取與寫入功能仍維持關閉。</p>
