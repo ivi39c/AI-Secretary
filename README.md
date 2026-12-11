@@ -31,6 +31,16 @@ Origin 只包含協定與網域，不包含 `/AI-Secretary/` 路徑。
 
 請確認 OAuth 同意畫面、測試使用者或正式發布狀態符合實際帳號使用情境。
 
+## 前端測試入口原則
+
+GitHub Pages 是本專案唯一的主要前端登入與測試入口：
+
+`https://ivi39i.github.io/AI-Secretary/`
+
+過去 Apps Script 的 `?page=test` 內嵌測試頁曾發生 Google OAuth 登入失敗，因此改由 GitHub Pages 負責 Google 登入與前端操作，再透過 HTTPS API 呼叫 Apps Script。後續前端介面、登入流程、身份綁定與測試工具都應優先在此 Repository 開發。
+
+Apps Script 專注提供後端 API、驗證 Token、判斷權限與執行資料操作。Apps Script 內嵌測試頁僅保留為歷史除錯工具，不作為日常登入或主要驗收入口。
+
 ## Staging 身份驗證測試
 
 1. 使用已授權的 Google 帳號登入 GitHub Pages。
