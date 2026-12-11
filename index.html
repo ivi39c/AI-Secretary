@@ -17,7 +17,7 @@
       <a class="brand" href="./" aria-label="AI Secretary 首頁">
         <span class="brand-mark">A</span><span>AI Secretary</span>
       </a>
-      <span class="environment">SECURE WORKSPACE</span>
+      <span class="environment">STAGING · AUTH TEST</span>
     </header>
 
     <section class="login-layout" aria-labelledby="page-title">
@@ -50,9 +50,21 @@
           <button id="signout-button" class="text-button" type="button">登出</button>
         </section>
 
+        <section id="backend-test-panel" class="backend-test-panel" hidden aria-labelledby="backend-test-title">
+          <div class="backend-test-heading">
+            <p class="eyebrow">BACKEND STAGING TEST</p>
+            <h3 id="backend-test-title">後端身份驗證</h3>
+            <p>手動呼叫 Apps Script 的 auth_test，確認 Google 身份與成員資料是否成功對應。</p>
+          </div>
+          <button id="backend-test-button" class="primary-button" type="button">測試後端身份驗證</button>
+          <p id="backend-test-status" class="backend-test-status" role="status" aria-live="polite">登入後可手動執行身份驗證測試。</p>
+          <pre id="backend-test-output" class="backend-test-output" aria-live="polite"></pre>
+          <p class="backend-test-note">此測試只驗證身份，不會呼叫 listPeople，也不會讀取或修改 CRM。ID Token 僅在目前頁面的記憶體中暫存。</p>
+        </section>
+
         <div class="divider"><span>安全提醒</span></div>
         <p class="security-note">登入憑證僅暫存在目前頁面的記憶體中。關閉或重新整理頁面後，需要重新登入。</p>
-        <p class="api-note">後端 API 串接正在進行安全性調整，名單讀取功能尚未開放。</p>
+        <p class="api-note">目前僅開放 Staging 身份驗證測試，CRM 名單讀取與寫入功能仍維持關閉。</p>
       </section>
     </section>
 
