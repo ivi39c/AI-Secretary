@@ -76,7 +76,7 @@ The exact provider setup UX depends on each provider's supported credential mech
 - Use at least 32 random bytes for each connection token. Encode as base64url and add a non-secret version prefix such as `koto_ai_v1_`.
 - Hash tokens and setup codes with SHA-256 before storage. Compare hashes without logging either input.
 - Setup codes expire after 10 minutes and can be redeemed once.
-- Connection tokens have an explicit expiry and can be revoked or rotated. Initial policy proposal: 90-day lifetime, configurable before implementation.
+- Connection tokens have a fixed 90-day lifetime by default. Members can revoke a connection at any time and rotate it before expiry. Any future change to the default lifetime requires an explicit policy revision.
 - A connection is valid only when exactly one matching hash exists, the connection is ACTIVE and unexpired, and its member is ACTIVE.
 - Use ScriptLock around setup-code consumption, token registration, revoke, and rotate to prevent concurrent replay.
 - Never put secrets in query strings, GitHub source, browser localStorage/sessionStorage, analytics, console output, execution logs, or normal sheet cells.
