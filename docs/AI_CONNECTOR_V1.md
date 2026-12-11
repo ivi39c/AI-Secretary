@@ -165,9 +165,13 @@ All unknown roles, unknown actions, duplicate token hashes, duplicate identities
 
 The reviewed v4.1 Apps Script source currently supports Google ID-token authentication, `auth_test`, `bind_google_identity`, and `listPeople`. It does **not** yet implement AI connection tokens or the routes above.
 
-The reviewed v4.1 `canReadPeople_()` implementation uses the role and team rules, but does not read `Permissions_權限表`. The accepted rule that this table may narrow access is therefore not yet implemented.
+The reviewed v4.1 `canReadPeople_()` implementation uses role and team rules, but does not read `Permissions_權限表`. The accepted rule that this table may narrow access is therefore not yet implemented.
 
-The v4.1 source includes `testAccessRules_()`, but no public wrapper. Its tests are pure logic tests, not live API isolation tests. No current evidence proves M002/M003 isolation, PENDING/DISABLED endpoint denial, or manager team scoping through the deployed API.
+The live system sheet was read during this review. Its current permission columns are `Permission_ID, User_ID, Role, Team_ID, Resource, Scope, Action, Allow, Status, Note`. Existing rows include M001 ADMIN grants for People/Interactions/Followups with `Scope=ALL`, M002 and M003 PARTNER grants with `Scope=OWN`, and three `TEMPLATE-MANAGER` rows for `Scope=TEAM` and `Action=READ`. These rows are configuration data today; v4.1 does not enforce them yet.
+
+The live identity table currently has an ACTIVE Google identity row for M001. M002 and M003 remain PENDING with provider and subject unbound. Therefore, a real member-token test for M002/M003 cannot run until their own identities are bound.
+
+The v4.1 source includes `testAccessRules_()`, but no public wrapper. Its tests are pure logic tests, not live API isolation tests. No current evidence proves M002/M003 endpoint isolation, PENDING/DISABLED endpoint denial, or manager team scoping through the deployed API.
 
 ## 10. Delivery sequence
 
