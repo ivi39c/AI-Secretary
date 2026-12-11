@@ -3,9 +3,9 @@ window.AI_SECRETARY_CONFIG = Object.freeze({
   // Google Cloud OAuth 2.0 Web application Client ID
   googleClientId: "997347364990-casj81nmebojmpo2fvhfgdqsn1dpah38.apps.googleusercontent.com",
 
-  // Apps Script Web App URL。後端介面完成前不發送 API 請求。
+  // Apps Script Staging Web App URL。只有使用者手動按下 auth_test 才會發送測試請求。
   apiUrl: "https://script.google.com/macros/s/AKfycbwuNJhXrEGawST2Io7zIMLudkwkTrqDwvC3EuYWCmRaGipSDvrE7f_yhxUZ922G7jiwog/exec",
 
-  // 第一階段只啟用登入，不開放 CRM 資料讀寫。
+  // CRM 讀寫仍關閉；手動 auth_test 僅用於驗證身份，不讀取名單。
   apiEnabled: false
 });
