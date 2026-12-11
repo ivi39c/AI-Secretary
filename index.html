@@ -62,6 +62,18 @@
           <p class="backend-test-note">此測試只驗證身份，不會呼叫 listPeople，也不會讀取或修改 CRM。ID Token 僅在目前頁面的記憶體中暫存。</p>
         </section>
 
+        <section id="crm-smoke-panel" class="backend-test-panel" hidden aria-labelledby="crm-smoke-title">
+          <div class="backend-test-heading">
+            <p class="eyebrow">READ-ONLY CRM SMOKE TEST</p>
+            <h3 id="crm-smoke-title">M001 CRM 讀取驗收</h3>
+            <p>僅在 auth_test 成功確認目前身份為 M001 後，才可手動讀取自己的 CRM。最多回傳 10 筆資料。</p>
+          </div>
+          <button id="crm-smoke-button" class="primary-button" type="button" disabled>讀取 M001 自己的 CRM（最多 10 筆）</button>
+          <p id="crm-smoke-status" class="backend-test-status" role="status" aria-live="polite">完成身份驗證後才能執行。</p>
+          <pre id="crm-smoke-output" class="backend-test-output" aria-live="polite"></pre>
+          <p class="backend-test-note">此測試只呼叫 listPeople，限定 ownerId=M001、limit=10、offset=0，不會修改 CRM。</p>
+        </section>
+
         <section id="binding-panel" class="binding-panel" hidden aria-labelledby="binding-title">
           <div class="binding-heading">
             <p class="eyebrow">FIRST-TIME IDENTITY BINDING</p>
