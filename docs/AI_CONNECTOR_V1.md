@@ -1,6 +1,6 @@
 # AI Secretary Connector v1.0
 
-**Status:** Proposed contract  
+**Status:** Accepted contract, implementation in progress  
 **Decision baseline:** AI Secretary Architecture v1.1 / ADR: AI Connector Authorization (ACCEPTED)  
 **Scope:** A shared API contract for multiple AI clients. This document does not claim that the connector backend is deployed.
 
@@ -161,25 +161,37 @@ For every request:
 
 All unknown roles, unknown actions, duplicate token hashes, duplicate identities, missing team IDs for manager scope, and inconsistent records fail closed.
 
-## 9. Current implementation gaps
+## 9. Current implementation status
 
-The reviewed v4.1 Apps Script source currently supports Google ID-token authentication, `auth_test`, `bind_google_identity`, and `listPeople`. It does **not** yet implement AI connection tokens or the routes above.
+### Backend v4.2
 
-The reviewed v4.1 `canReadPeople_()` implementation uses role and team rules, but does not read `Permissions_權限表`. The accepted rule that this table may narrow access is therefore not yet implemented.
+The deployed v4.2 Apps Script source now integrates `Permissions_權限表` into `canReadPeople_()`. The role ceiling is checked first; an explicit ACTIVE permission grant is then required. Applicable DENY rules take precedence. Missing or invalid permission configuration fails closed.
 
-The live system sheet was read during this review. Its current permission columns are `Permission_ID, User_ID, Role, Team_ID, Resource, Scope, Action, Allow, Status, Note`. Existing rows include M001 ADMIN grants for People/Interactions/Followups with `Scope=ALL`, M002 and M003 PARTNER grants with `Scope=OWN`, and three `TEMPLATE-MANAGER` rows for `Scope=TEAM` and `Action=READ`. These rows are configuration data today; v4.1 does not enforce them yet.
+The permission table columns are `Permission_ID, User_ID, Role, Team_ID, Resource, Scope, Action, Allow, Status, Note`. The latest live audit read 15 permission rows.
 
-The live identity table currently has an ACTIVE Google identity row for M001. M002 and M003 remain PENDING with provider and subject unbound. Therefore, a real member-token test for M002/M003 cannot run until their own identities are bound.
+The user reported the following Apps Script editor test results on 2026-12-11:
 
-The v4.1 source includes `testAccessRules_()`, but no public wrapper. Its tests are pure logic tests, not live API isolation tests. No current evidence proves M002/M003 endpoint isolation, PENDING/DISABLED endpoint denial, or manager team scoping through the deployed API.
+- Role access rules: 8/8 PASS.
+- Permission policy logic: 8/8 PASS.
+- Live permission table policy audit: 6/6 PASS, 15 rules read.
+
+These tests include pure logic cases and a synthetic-principal audit against the live permission table plus member records. They do **not** yet prove that every deployed `listPeople` HTTP request enforces the same policy. A non-PII endpoint-level access check remains a separate verification task.
+
+### Identity readiness
+
+M001 has an ACTIVE Google identity bound and has successfully passed the GitHub Pages `auth_test` and own-CRM read-only smoke test. M002 and M003 still require their own Google identity binding before real member-token API isolation tests can run. Re-read the live identity sheet before relying on this status in a later release.
+
+### Connector implementation gaps
+
+The deployed v4.2 backend does not yet implement AI connection tokens, `Connection_ID` resolution, pairing, token revocation/rotation, gateway transport, or provider adapters. The OpenAPI server URL remains a placeholder and is not deployed.
 
 ## 10. Delivery sequence
 
-1. Patch and test the v4.1 authorization policy, including the permission-table restriction rule.
-2. Add a non-PII `access_check` test action for authenticated users. It returns only allow/deny and a test code, never CRM rows.
-3. Add AI connection pairing, token hash lookup, revoke, and rotate.
-4. Add the canonical read-only routes and audit logging.
-5. Build the first provider adapter and verify credential storage and approval behavior.
+1. Preserve the v4.2 authorization baseline and add a non-PII endpoint-level access check.
+2. Implement AI connection records, provider binding, one-time credential issuance, token hashing, revoke, and rotate.
+3. Add authenticated connection profile and read-only CRM routes.
+4. Deploy an HTTPS gateway/adapter compatible with each selected AI client.
+5. Verify per-member isolation through real connection credentials.
 6. Add R1/R2/R3 write operations only after read-only isolation passes.
 
 ## 11. Provider integration notes
