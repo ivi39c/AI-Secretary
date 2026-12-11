@@ -1,8 +1,8 @@
-/* AI Secretary 前端入口：負責 Google 登入狀態與基本畫面互動。 */
+/* AI Secretary 前端入口：負責 Google 登入狀態與後端身份驗證測試。 */
 (function () {
   "use strict";
 
-  // ID Token 僅保存在本頁記憶體，不寫入 Local Storage 或 Cookie。
+  // ID Token 僅保存在本頁記憶體，不寫入 Local Storage、Cookie 或網址。
   let idToken = "";
   let accountEmail = "";
 
@@ -10,6 +10,10 @@
   const accountPanel = document.getElementById("account-panel");
   const accountEmailElement = document.getElementById("account-email");
   const signOutButton = document.getElementById("signout-button");
+  const backendTestPanel = document.getElementById("backend-test-panel");
+  const backendTestButton = document.getElementById("backend-test-button");
+  const backendTestStatus = document.getElementById("backend-test-status");
+  const backendTestOutput = document.getElementById("backend-test-output");
 
   // 統一更新登入狀態文字與狀態樣式。
   function setStatus(message, state) {
@@ -17,12 +21,22 @@
     statusElement.dataset.state = state || "info";
   }
 
-  // 清除目前頁面記憶體中的登入憑證與帳號資訊。
+  // 更新後端測試結果，所有內容都以純文字呈現，避免插入 HTML。
+  function setBackendTestResult(message, state, output) {
+    backendTestStatus.textContent = message;
+    backendTestStatus.dataset.state = state || "info";
+    backendTestOutput.textContent = output || "";
+  }
+
+  // 清除目前頁面記憶體中的登入憑證與測試結果。
   function clearSession() {
     idToken = "";
     accountEmail = "";
     accountEmailElement.textContent = "";
     accountPanel.hidden = true;
+    backendTestPanel.hidden = true;
+    backendTestButton.disabled = false;
+    setBackendTestResult("登入後可手動執行身份驗證測試。", "info", "");
   }
 
   // 接收 Google 登入回傳的 ID Token，僅解析 Email 用於畫面顯示。
@@ -45,10 +59,94 @@
       accountEmailElement.textContent = accountEmail;
       document.getElementById("account-name").textContent = "Google 帳號已登入";
       accountPanel.hidden = false;
-      setStatus("Google 登入成功。後端身份驗證尚待串接測試。", "success");
+      backendTestPanel.hidden = false;
+      setBackendTestResult("尚未呼叫後端。按下按鈕後才會送出 ID Token。", "info", "");
+      setStatus("Google 登入成功。可以進行後端身份驗證測試。", "success");
     } catch (error) {
       clearSession();
       setStatus("無法讀取登入資訊，請重新嘗試。", "error");
+    }
+  }
+
+  // 呼叫 Apps Script 的 auth_test，只驗證身份，不讀取 CRM 名單。
+  async function runBackendAuthTest() {
+    const config = window.AI_SECRETARY_CONFIG;
+
+    if (!idToken) {
+      setBackendTestResult("目前沒有有效的登入憑證，請重新登入。", "error", "");
+      return;
+    }
+
+    if (!config || !config.apiUrl) {
+      setBackendTestResult("缺少 Apps Script API URL 設定。", "error", "");
+      return;
+    }
+
+    backendTestButton.disabled = true;
+    setBackendTestResult("正在將 ID Token 傳送至 Staging 後端驗證……", "info", "");
+
+    try {
+      // 使用 text/plain 避免 application/json 觸發一般 CORS preflight。
+      // Apps Script 後端從 e.postData.contents 解析 JSON body。
+      const response = await fetch(config.apiUrl, {
+        method: "POST",
+        mode: "cors",
+        redirect: "follow",
+        cache: "no-store",
+        credentials: "omit",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8"
+        },
+        body: JSON.stringify({
+          action: "auth_test",
+          idToken: idToken
+        })
+      });
+
+      const responseText = await response.text();
+      let result;
+
+      try {
+        result = JSON.parse(responseText);
+      } catch (parseError) {
+        setBackendTestResult(
+          "後端有回應，但內容不是可解析的 JSON。",
+          "error",
+          responseText.slice(0, 4000)
+        );
+        return;
+      }
+
+      // Apps Script 可能以 HTTP 200 回傳應用層錯誤，需同時檢查 JSON 的 ok。
+      const output = JSON.stringify(result, null, 2);
+      if (response.ok && result && result.ok === true) {
+        setBackendTestResult(
+          "後端身份驗證成功。這次測試沒有讀取或修改 CRM。",
+          "success",
+          output
+        );
+      } else {
+        const errorMessage =
+          (result && (result.message || result.error || result.code)) ||
+          ("HTTP " + response.status);
+        setBackendTestResult(
+          "後端收到請求，但身份驗證未通過：" + errorMessage,
+          "error",
+          output
+        );
+      }
+    } catch (error) {
+      // fetch 發生 TypeError 時，常見原因包含 CORS 或 ContentService 重新導向。
+      // 此時無法單憑前端錯誤判斷後端是否已收到請求。
+      const detail = error && error.message ? error.message : String(error);
+      setBackendTestResult(
+        "瀏覽器無法讀取後端回應。可能涉及 CORS、Apps Script 重新導向或網路錯誤。",
+        "error",
+        "瀏覽器訊息：" + detail +
+          "\n\n請同時查看 Apps Script「執行項目」，確認 doPost 是否有收到這次請求。"
+      );
+    } finally {
+      backendTestButton.disabled = false;
     }
   }
 
@@ -88,6 +186,9 @@
 
     setStatus("請使用已授權的 Google 帳號登入。", "info");
   }
+
+  // 手動觸發後端身份驗證，不會呼叫 listPeople 或讀取 CRM。
+  backendTestButton.addEventListener("click", runBackendAuthTest);
 
   // 登出時清除本頁憑證，並停用 Google 自動選取。
   signOutButton.addEventListener("click", function () {
