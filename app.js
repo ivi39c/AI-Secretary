@@ -191,6 +191,12 @@
       return;
     }
 
+    // 每次重新驗證前先撤銷舊的前端測試資格，避免沿用過期 principal。
+    authenticatedPrincipal = null;
+    crmSmokePanel.hidden = true;
+    crmSmokeButton.disabled = true;
+    setCrmSmokeResult("等待本次身份驗證結果。", "info", "");
+
     backendTestButton.disabled = true;
     setBackendTestResult("正在將 ID Token 傳送至 Staging 後端驗證……", "info", "");
 
