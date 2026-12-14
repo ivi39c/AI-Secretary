@@ -11,7 +11,8 @@
 - v4.3 原有 Google 身份驗證、權限表授權與 AI Connection 管理功能。
 - 五個 Identity Onboarding API actions。
 - M001 原有身份綁定流程與紀錄。
-- Staging 不掛接任何 CRM HTTP route；CRM 權限與讀取 helper 僅保留作內部邏輯測試。\n- 前端 `apiEnabled` 與 `identityOnboardingEnabled` 旗標維持關閉，直到 Staging 驗收完成。
+- Staging 不掛接任何 CRM HTTP route；CRM 權限與讀取 helper 僅保留作內部邏輯測試。
+- 前端 `apiEnabled` 與 `identityOnboardingEnabled` 旗標維持關閉，直到 Staging 驗收完成。
 - 單一 `doPost(e)` 與單一 `doGet(e)`。
 
 請在**獨立 Apps Script Staging 專案**建立空白專案後，將完整檔案內容貼入單一 `.gs` 檔案。不要貼回目前正式 v4.3 專案，也不要覆蓋正式部署。
@@ -34,7 +35,7 @@
 1. 在 Google Drive 將「AI Secretary System｜系統管理中心」建立一份獨立副本，作為 Staging 試算表。
 2. 確認副本包含 `Users_成員總表`、`UserIdentities_身份表`、`Logs_稽核日誌`、`Permissions_權限表` 等必要工作表。
 3. 在新 Apps Script 專案的 Script Properties 手動設定 `SYSTEM_SPREADSHEET_ID`，值必須是 Staging 副本 ID。
-4. 執行 `setupStagingProperties_()`，只設定 `GOOGLE_OAUTH_CLIENT_ID`。此函式不會寫入正式 Spreadsheet ID，也不會建立 Gateway secret。
+4. 在 Script Properties 手動設定 `GOOGLE_OAUTH_CLIENT_ID`。目前候選原始碼沒有 `setupStagingProperties_()` 初始化函式，因此不需要執行初始化函式。
 5. 確認 `SYSTEM_SPREADSHEET_ID` 指向副本後，才開始部署與測試。
 
 候選程式的初始化函式刻意不再硬編碼正式 Spreadsheet ID。若尚未設定 `SYSTEM_SPREADSHEET_ID`，API 會 fail closed。
@@ -43,7 +44,13 @@
 
 Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現有 `config.js` 仍指向正式 v4.3，且 `identityOnboardingEnabled: false`，不可在 Staging 驗收前打開。
 
-## 3A. CRM API 關閉界線\n\nv4.4 Staging 的 HTTP API 僅提供身份驗證、身份 onboarding 與 AI Connection 管理相關 actions。`listPeople` 已從 POST action allowlist、POST handler 與 GET health actions 移除；`doGet` 不再提供 Apps Script 內嵌測試頁。`listPeople_` 等 CRM 內部 helper 可保留供權限邏輯測試，但不會由 HTTP action 呼叫。\n\n目前不可將此狀態解讀為完整 CRM 功能已通過安全驗證。部署後仍須以實際 HTTP 請求確認未知 CRM actions 一律被拒絕，並確認 GitHub Pages 前端旗標維持關閉。\n\n## 4. GitHub Pages Team Portal 前端現況
+## 3A. CRM API 關閉界線
+
+v4.4 Staging 的 HTTP API 僅提供身份驗證、身份 onboarding 與 AI Connection 管理相關 actions。`listPeople` 已從 POST action allowlist、POST handler 與 GET health actions 移除；`doGet` 不再提供 Apps Script 內嵌測試頁。`listPeople_` 等 CRM 內部 helper 可保留供權限邏輯測試，但不會由 HTTP action 呼叫。
+
+目前不可將此狀態解讀為完整 CRM 功能已通過安全驗證。部署後仍須以實際 HTTP 請求確認未知 CRM actions 一律被拒絕，並確認 GitHub Pages 前端旗標維持關閉。
+
+## 4. GitHub Pages Team Portal 前端現況
 
 目前 `index.html` 與 `app.js` 已加入候選介面與 API 呼叫：
 - 未綁定 Google 帳號可輸入一次性邀請碼，呼叫 `submit_member_identity_request`。
@@ -152,6 +159,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 
 - 先在獨立測試版本整合並執行上述測試。
 - 不直接覆蓋目前線上 v4.3。
-- 不修改 `apiEnabled=false` 或 `gatewayEnabled=false`。
+- 不修改前端 `apiEnabled=false`、`identityOnboardingEnabled=false`；Staging 不提供 CRM HTTP route。
+- 不建立或設定 Gateway shared secret；`redeem_ai_binding_code` 未經 Gateway 與 secret 安全驗收前不得啟用。
 - 身份綁定成功不代表 AI Connector 或 CRM API 已啟用。
 - 必須在真實 Apps Script 環境完成測試後，才能考慮部署新版本。
