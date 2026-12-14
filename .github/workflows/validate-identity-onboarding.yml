@@ -57,7 +57,7 @@ jobs:
           grep -A20 "version: 'v4.4-staging'" /tmp/ai-secretary-v4-4-staging.js | grep -q "'review_identity_request'"
 
           # 未綁定申請必須在 authenticate(body) 之前分流。
-          node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf(\"if (action === 'submit_member_identity_request')\");const b=s.indexOf('var principal = authenticate(body)',a);if(a<0||b<0||a>b)process.exit(1);"
+          node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf(\"if (action === 'submit_member_identity_request')\");const b=s.indexOf('var principal = authenticate(body, authDiagnostic)',a);if(a<0||b<0||a>b)process.exit(1);"
 
 
           # 確認 auth_test 具備分階段診斷，且診斷日誌使用遮蔽後的錯誤訊息。
