@@ -1,6 +1,6 @@
 /**
  * AI Secretary Backend PoC B
- * v4.4 STAGING Candidate: AI Connection Identity + Team Onboarding
+ * v4.4.1 STAGING Candidate: Auth Diagnostics + Team Onboarding
  *
  * 基礎：保留 v4.2 Permissions_權限表強制授權邏輯。
  * 新增：AI 配對碼、連線註冊、連線查詢、撤銷、輪替及 Token 身份解析。
@@ -2777,7 +2777,7 @@ function doGet(e) {
   return jsonOutput_({
     ok: true,
     service: 'AI Secretary Backend PoC B',
-    version: 'v4.4-staging',
+    version: 'v4.4.1-staging',
     actions: [
       'auth_test', 'bind_google_identity',
       'create_ai_binding_code',
