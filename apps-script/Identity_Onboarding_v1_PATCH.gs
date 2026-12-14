@@ -132,7 +132,7 @@ function listBindableMembers_(principal) {
     throw new Error('500: Identity table columns are incomplete');
   }
 
-  var hasActiveGoogleIdentity = {};
+  var activeGoogleIdentityCount = {};
   for (var ir = 1; ir < identityRows.length; ir++) {
     var provider = String(identityRows[ir][iiProvider] || '').trim().toUpperCase();
     var subject = String(identityRows[ir][iiSubject] || '').trim();
@@ -141,11 +141,13 @@ function listBindableMembers_(principal) {
 
     if (provider === 'GOOGLE' && subject && subject !== '待綁定' &&
         status === 'ACTIVE' && memberId) {
-      hasActiveGoogleIdentity[memberId] = true;
+      activeGoogleIdentityCount[memberId] =
+        (activeGoogleIdentityCount[memberId] || 0) + 1;
     }
   }
 
-  // 排除已有未過期邀請或待審核申請的成員，避免管理頁反覆顯示不可再次邀請的對象。
+  // 一個 Member_ID 可經管理員核准綁定多個 Google sub，因此保留已有身份的成員。
+  // 僅排除目前登入的 ADMIN 自己，以及已有有效邀請或待審核申請的成員。
   var onboardingSheet = getIdentityOnboardingSheet_();
   var onboardingColumns = getIdentityOnboardingColumnMap_(onboardingSheet);
   var onboardingRows = onboardingSheet.getDataRange().getValues();
@@ -174,12 +176,13 @@ function listBindableMembers_(principal) {
     var id = String(userRows[r][iMember] || '').trim();
     var status = String(userRows[r][iStatus] || '').trim().toUpperCase();
 
-    if (id && status === 'ACTIVE' &&
-        !hasActiveGoogleIdentity[id] && !unavailableMembers[id]) {
+    if (id && id !== principal.userId && status === 'ACTIVE' &&
+        getAccessRole_(userRows[r][iRole]) && !unavailableMembers[id]) {
       members.push({
         memberId: id,
         name: String(userRows[r][iName] || '').trim(),
-        role: String(userRows[r][iRole] || '').trim().toUpperCase()
+        role: String(userRows[r][iRole] || '').trim().toUpperCase(),
+        activeGoogleIdentityCount: activeGoogleIdentityCount[id] || 0
       });
     }
   }
