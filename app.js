@@ -213,6 +213,9 @@
     // 每次重新驗證前先撤銷舊的前端測試資格，避免沿用過期 principal。
     authenticatedPrincipal = null;
     crmSmokePanel.hidden = true;
+    aiConnectionPanel.hidden = true;
+    aiSetupCodeWrap.hidden = true;
+    aiRotatedTokenWrap.hidden = true;
     crmSmokeButton.disabled = true;
     setCrmSmokeResult("等待本次身份驗證結果。", "info", "");
 
@@ -243,6 +246,7 @@
       try {
         result = JSON.parse(responseText);
       } catch (parseError) {
+        aiConnectionPanel.hidden = true;
         setBackendTestResult(
           "後端有回應，但內容不是可解析的 JSON。",
           "error",
@@ -275,12 +279,14 @@
           isM001Admin ? "success" : "error",
           ""
         );
+        loadAiConnections();
         setBackendTestResult(
           "後端身份驗證成功。這次測試沒有讀取或修改 CRM。",
           "success",
           output
         );
       } else {
+        aiConnectionPanel.hidden = true;
         const errorMessage =
           (result && (result.message || result.error || result.code)) ||
           ("HTTP " + response.status);
@@ -291,6 +297,7 @@
         );
       }
     } catch (error) {
+      aiConnectionPanel.hidden = true;
       // fetch 發生 TypeError 時，常見原因包含 CORS 或 ContentService 重新導向。
       // 此時無法單憑前端錯誤判斷後端是否已收到請求。
       const detail = error && error.message ? error.message : String(error);
