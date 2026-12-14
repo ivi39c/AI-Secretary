@@ -1750,7 +1750,7 @@ function runAiConnectionSecurityTests() {
  * - 不修改既有 M001 identity。
  *
  * 注意：此檔案是獨立 v4.4 Staging 候選版，尚未通過 Apps Script runtime 驗收，
- * 不可覆蓋正式 v4.3。必須在獨立 Staging Apps Script 專案完成測試後才能考慮部署。
+ * 不可覆蓋正式 v4.3。必須在獨立 Apps Script Staging 專案完成測試後才能考慮部署。
  */
 
 var IDENTITY_ONBOARDING_SHEET_NAME_ = 'Identity_Onboarding_Requests';
@@ -2296,7 +2296,7 @@ function reviewIdentityRequest_(principal, body) {
         var existingProvider = String(identityRows[ir][iiProvider] || '').trim().toUpperCase();
         var existingStatus = String(identityRows[ir][iiStatus] || '').trim().toUpperCase();
 
-        if (existingSubject === subject) {
+        if (existingProvider === 'GOOGLE' && existingSubject === subject) {
           // 同一 Google sub 在正式身份表只能有一筆，無論狀態為何都拒絕重複資料。
           subjectMatchCount++;
           if (subjectMatchCount > 1) {
@@ -2372,6 +2372,43 @@ function reviewIdentityRequest_(principal, body) {
             ' by ' + principal.userId + ' at ' + new Date().toISOString();
         }
         identitySheet.appendRow(newIdentityRow);
+      }
+    } else if (decision === 'REJECT') {
+      // 若前一次核准已部分寫入正式身份，禁止改判拒絕造成 ACTIVE identity 與 REJECTED request 不一致。
+      var rejectIdentitySheet = SpreadsheetApp.openById(
+        getRequiredConfig_('SYSTEM_SPREADSHEET_ID')
+      ).getSheetByName('UserIdentities_身份表');
+      if (!rejectIdentitySheet) {
+        throw new Error('500: UserIdentities sheet not found');
+      }
+
+      var rejectRows = rejectIdentitySheet.getDataRange().getValues();
+      var rejectHeaders = rejectRows[0].map(function(v) { return String(v || '').trim(); });
+      var rejectMemberColumn = findColumn_(rejectHeaders, ['Member_ID']);
+      var rejectProviderColumn = findColumn_(rejectHeaders, ['Provider']);
+      var rejectSubjectColumn = findColumn_(rejectHeaders, ['Provider_Subject']);
+      var rejectStatusColumn = findColumn_(rejectHeaders, ['Status']);
+
+      if ([rejectMemberColumn, rejectProviderColumn, rejectSubjectColumn, rejectStatusColumn]
+          .some(function(i) { return i < 0; })) {
+        throw new Error('500: Identity table columns are incomplete');
+      }
+
+      for (var rr = 1; rr < rejectRows.length; rr++) {
+        var rejectMember = String(rejectRows[rr][rejectMemberColumn] || '').trim();
+        var rejectProvider = String(rejectRows[rr][rejectProviderColumn] || '')
+          .trim().toUpperCase();
+        var rejectSubject = String(rejectRows[rr][rejectSubjectColumn] || '').trim();
+        var rejectStatus = String(rejectRows[rr][rejectStatusColumn] || '')
+          .trim().toUpperCase();
+
+        if (rejectMember === memberId && rejectProvider === 'GOOGLE' &&
+            rejectSubject === subject &&
+            (rejectStatus === 'ACTIVE' || rejectStatus === 'PENDING')) {
+          throw new Error(
+            '409: Identity has already been written; retry APPROVE to complete the request'
+          );
+        }
       }
     }
 
