@@ -432,14 +432,20 @@ function appendIdentityOnboardingAudit_(actorId, memberId, action, status, detai
   }
 
   var safeDetail = String(detail || '').slice(0, 500);
+  var requestMatch = safeDetail.match(/Request_ID=([^;]+)/);
+  var requestMarker = requestMatch ? 'Request_ID=' + requestMatch[1] + ';' : '';
   var existingRows = sheet.getDataRange().getValues();
 
-  // 以 Request_ID + Action 防止審核重試時重複寫入相同稽核事件。
+  // 以 Request_ID + Action + Actor + Target 去重，避免重試產生重複稽核事件。
   for (var r = 1; r < existingRows.length; r++) {
-    if (String(existingRows[r][iAction] || '') === action &&
-        String(existingRows[r][iActor] || '') === actorId &&
-        String(existingRows[r][iTarget] || '') === memberId &&
-        String(existingRows[r][iDetail] || '').indexOf(safeDetail) >= 0) {
+    var existingDetail = String(existingRows[r][iDetail] || '');
+    var sameAuditIdentity =
+      String(existingRows[r][iAction] || '') === action &&
+      String(existingRows[r][iActor] || '') === actorId &&
+      String(existingRows[r][iTarget] || '') === memberId;
+
+    if (sameAuditIdentity && requestMarker &&
+        existingDetail.indexOf(requestMarker) >= 0) {
       return;
     }
   }
