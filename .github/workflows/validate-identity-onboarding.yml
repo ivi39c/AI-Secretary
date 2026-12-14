@@ -17,6 +17,7 @@ on:
       - "apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs"
       - "index.html"
       - "app.js"
+      - "config.js"
       - ".github/workflows/validate-identity-onboarding.yml"
 
 jobs:
