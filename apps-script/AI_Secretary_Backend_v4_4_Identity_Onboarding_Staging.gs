@@ -2552,9 +2552,6 @@ function doPost(e) {
       'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection',
       'list_bindable_members', 'create_member_binding_code',
       'submit_member_identity_request', 'list_pending_identity_requests',
-      'review_identity_request',
-      'list_bindable_members', 'create_member_binding_code',
-      'submit_member_identity_request', 'list_pending_identity_requests',
       'review_identity_request'
     ];
     if (allowedActions.indexOf(action) < 0) {
@@ -2703,7 +2700,10 @@ function doGet(e) {
     actions: [
       'auth_test', 'listPeople', 'bind_google_identity',
       'create_ai_binding_code', 'redeem_ai_binding_code',
-      'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection'
+      'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection',
+      'list_bindable_members', 'create_member_binding_code',
+      'submit_member_identity_request', 'list_pending_identity_requests',
+      'review_identity_request'
     ],
     note: 'POST JSON body. AI CRM routes remain disabled; gateway must be configured before redemption.'
   });
