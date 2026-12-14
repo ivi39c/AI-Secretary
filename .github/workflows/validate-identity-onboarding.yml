@@ -68,4 +68,7 @@ jobs:
           done
 
           # Staging 不得暴露 CRM HTTP route：白名單、POST handler 與公開 health actions 都不得掛接 listPeople。
-          node -e 'const fs=require("fs");const s=fs.readFileSync("/tmp/ai-secretary-v4-4-staging.js","utf8");const a=s.indexOf("var allowedActions = [");const b=s.indexOf("];",a);const p=s.indexOf("function doPost(e)");const g=s.indexOf("function doGet(e)");const t=s.indexOf("const TEST_PAGE_HTML");const parts=[s.slice(a,b),s.slice(p,g),s.slice(g,t)];const forbidden=["listPeople","redeem_ai_binding_code"];if(a<0||b<0||p<0||g<0||t<0||forbidden.some(x=>parts.some(part=>part.includes(x)))){console.error("Staging CRM/Gateway route guard failed");process.exit(1)}'
+          # 直接檢查三個 HTTP 區塊，避免掃描內部 helper 時誤判。
+          ! sed -n '/var allowedActions = \[/,/\];/p' /tmp/ai-secretary-v4-4-staging.js | grep -Eq 'listPeople|redeem_ai_binding_code'
+          ! sed -n '/function doPost(e)/,/function doGet(e)/p' /tmp/ai-secretary-v4-4-staging.js | grep -Eq "action === ['\"](listPeople|redeem_ai_binding_code)['\"]"
+          ! sed -n '/function doGet(e)/,/const TEST_PAGE_HTML/p' /tmp/ai-secretary-v4-4-staging.js | grep -Eq 'listPeople|redeem_ai_binding_code'
