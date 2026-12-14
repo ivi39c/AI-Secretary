@@ -551,6 +551,7 @@ function reviewIdentityRequest_(principal, body) {
 
       var placeholderRow = -1;
       var partialApprovalRow = -1;
+      var subjectMatchCount = 0;
       var activeSubjectMatchCount = 0;
       var identityAlreadyWritten = false;
 
@@ -561,6 +562,12 @@ function reviewIdentityRequest_(principal, body) {
         var existingStatus = String(identityRows[ir][iiStatus] || '').trim().toUpperCase();
 
         if (existingSubject === subject) {
+          // 同一 Google sub 在正式身份表只能有一筆，無論狀態為何都拒絕重複資料。
+          subjectMatchCount++;
+          if (subjectMatchCount > 1) {
+            throw new Error('500: Duplicate Google subject rows detected');
+          }
+
           // 同一 Member 的相同 Google sub 若已部分寫入，可在重試時完成 ACTIVE 狀態。
           if (existingMember === memberId && existingProvider === 'GOOGLE' &&
               existingStatus === 'ACTIVE') {
