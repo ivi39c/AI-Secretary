@@ -403,13 +403,26 @@ function appendIdentityOnboardingAudit_(actorId, memberId, action, status, detai
     throw new Error('500: Audit log columns are incomplete');
   }
 
+  var safeDetail = String(detail || '').slice(0, 500);
+  var existingRows = sheet.getDataRange().getValues();
+
+  // 以 Request_ID + Action 防止審核重試時重複寫入相同稽核事件。
+  for (var r = 1; r < existingRows.length; r++) {
+    if (String(existingRows[r][iAction] || '') === action &&
+        String(existingRows[r][iActor] || '') === actorId &&
+        String(existingRows[r][iTarget] || '') === memberId &&
+        String(existingRows[r][iDetail] || '').indexOf(safeDetail) >= 0) {
+      return;
+    }
+  }
+
   var row = new Array(sheet.getLastColumn()).fill('');
   row[iTime] = new Date();
   row[iActor] = actorId;
   row[iTarget] = memberId;
   row[iAction] = action;
   row[iStatus] = status;
-  row[iDetail] = String(detail || '').slice(0, 500);
+  row[iDetail] = safeDetail;
   sheet.appendRow(row);
 }
 
@@ -420,9 +433,13 @@ function reviewIdentityRequest_(principal, body) {
   var requestId = String(body && body.requestId || '').trim();
   var decision = String(body && body.decision || '').trim().toUpperCase();
   var reviewNote = String(body && body.reviewNote || '').trim().slice(0, 300);
+  var confirmedOutOfBand = body && body.confirmedOutOfBand === true;
 
   if (!requestId || ['APPROVE', 'REJECT'].indexOf(decision) < 0) {
     throw new Error('400: Request_ID and APPROVE/REJECT decision are required');
+  }
+  if (decision === 'APPROVE' && (!confirmedOutOfBand || !reviewNote)) {
+    throw new Error('400: Approval requires out-of-band identity confirmation and an audit note');
   }
 
   var lock = LockService.getScriptLock();
@@ -547,13 +564,8 @@ function reviewIdentityRequest_(principal, body) {
       }
     }
 
-    request[columns.Status] = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-    request[columns.Reviewed_By] = principal.userId;
-    request[columns.Reviewed_At] = new Date();
-    request[columns.Review_Note] = reviewNote;
-    onboardingSheet.getRange(targetRow, 1, 1, request.length).setValues([request]);
-    SpreadsheetApp.flush();
-
+    // 先寫稽核，再將申請標記完成。若身份寫入後稽核或狀態更新失敗，
+    // 相同核准可安全重試，前面的 subject uniqueness check 會辨識已完成的同人綁定。
     appendIdentityOnboardingAudit_(
       principal.userId,
       memberId,
@@ -561,6 +573,13 @@ function reviewIdentityRequest_(principal, body) {
       'SUCCESS',
       'Request_ID=' + requestId + '; verifiedEmail=' + email + '; note=' + reviewNote
     );
+
+    request[columns.Status] = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    request[columns.Reviewed_By] = principal.userId;
+    request[columns.Reviewed_At] = new Date();
+    request[columns.Review_Note] = reviewNote;
+    onboardingSheet.getRange(targetRow, 1, 1, request.length).setValues([request]);
+    SpreadsheetApp.flush();
 
     return {
       requestId: requestId,
