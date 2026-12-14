@@ -347,8 +347,11 @@ function submitMemberIdentityRequest_(body) {
     }
 
     for (var ir = 1; ir < identityRows.length; ir++) {
+      var existingProvider = String(identityRows[ir][iiProvider] || '')
+        .trim().toUpperCase();
       var existingSubject = String(identityRows[ir][iiSubject] || '').trim();
-      if (existingSubject && existingSubject === verified.sub) {
+      if (existingProvider === 'GOOGLE' &&
+          existingSubject && existingSubject === verified.sub) {
         throw new Error('409: Google identity is already registered');
       }
     }
@@ -548,6 +551,7 @@ function reviewIdentityRequest_(principal, body) {
 
       var placeholderRow = -1;
       var partialApprovalRow = -1;
+      var activeSubjectMatchCount = 0;
       var identityAlreadyWritten = false;
 
       for (var ir = 1; ir < identityRows.length; ir++) {
@@ -560,6 +564,7 @@ function reviewIdentityRequest_(principal, body) {
           // 同一 Member 的相同 Google sub 若已部分寫入，可在重試時完成 ACTIVE 狀態。
           if (existingMember === memberId && existingProvider === 'GOOGLE' &&
               existingStatus === 'ACTIVE') {
+            activeSubjectMatchCount++;
             identityAlreadyWritten = true;
             continue;
           }
@@ -583,6 +588,10 @@ function reviewIdentityRequest_(principal, body) {
           }
           placeholderRow = ir + 1;
         }
+      }
+
+      if (activeSubjectMatchCount > 1) {
+        throw new Error('500: Duplicate active Google identity rows detected');
       }
 
       if (!identityAlreadyWritten && partialApprovalRow >= 0) {
