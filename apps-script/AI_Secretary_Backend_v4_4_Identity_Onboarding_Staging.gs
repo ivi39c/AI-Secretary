@@ -86,7 +86,7 @@ function getSafeErrorMessage_(err) {
 
   if (code === 500) {
     // 內部詳細錯誤留在 Apps Script 執行記錄，不暴露給 API 呼叫者。
-    Logger.log('Internal API error: ' + message);
+    Logger.log('Internal API error: details withheld; see AUTH_DIAGNOSTIC when available.');
     return 'Internal server error';
   }
 
@@ -187,7 +187,7 @@ function verifyProviderToken(idToken) {
       muteHttpExceptions: true
     });
   } catch (err) {
-    Logger.log('Google tokeninfo request failed: ' + String(err));
+    Logger.log('Google tokeninfo request failed; error details withheld.');
     throw new Error('503: Identity verification service unavailable');
   }
 
