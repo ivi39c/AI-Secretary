@@ -208,6 +208,15 @@
       bindingPanel.hidden = true;
       identityClaimPanel.hidden = false;
       identityAdminPanel.hidden = true;
+      const onboardingEnabled = Boolean(
+        window.AI_SECRETARY_CONFIG &&
+        window.AI_SECRETARY_CONFIG.identityOnboardingEnabled === true
+      );
+      identityInviteCodeInput.disabled = !onboardingEnabled;
+      identitySubmitButton.disabled = !onboardingEnabled;
+      identityClaimStatus.textContent = onboardingEnabled
+        ? "登入後輸入管理員提供的邀請碼即可提出申請。"
+        : "團隊身份申請功能正在 Staging 驗收，尚未開放使用。請先保留管理員提供的邀請資訊。";
       crmSmokePanel.hidden = true;
       crmSmokeButton.disabled = true;
       authenticatedPrincipal = null;
@@ -287,8 +296,12 @@
         identityClaimPanel.hidden = true;
         const isAdmin = authenticatedPrincipal.role === "ADMIN" &&
           authenticatedPrincipal.status === "ACTIVE";
-        identityAdminPanel.hidden = !isAdmin;
-        if (isAdmin) {
+        const onboardingEnabled = Boolean(
+          window.AI_SECRETARY_CONFIG &&
+          window.AI_SECRETARY_CONFIG.identityOnboardingEnabled === true
+        );
+        identityAdminPanel.hidden = !isAdmin || !onboardingEnabled;
+        if (isAdmin && onboardingEnabled) {
           loadBindableMembers();
           loadPendingIdentityRequests();
         }
@@ -439,6 +452,16 @@
   // 所有 AI Connection 管理請求都使用目前頁面記憶體中的 Google ID Token。
   async function callAiConnectionApi(action, extra) {
     const config = window.AI_SECRETARY_CONFIG;
+    const onboardingActions = [
+      "list_bindable_members",
+      "create_member_binding_code",
+      "list_pending_identity_requests",
+      "review_identity_request"
+    ];
+    if (onboardingActions.includes(action) &&
+        (!config || config.identityOnboardingEnabled !== true)) {
+      throw new Error("團隊身份管理功能尚未在 Staging 完成驗收。");
+    }
     if (!idToken || !authenticatedPrincipal) {
       throw new Error("登入身份尚未通過後端驗證，請重新執行 auth_test。");
     }
@@ -649,6 +672,9 @@
   // 身份申請不需要既有 Member Identity，因此使用 Google ID Token 直接呼叫公開 onboarding action。
   async function callIdentityOnboardingApi(action, extra) {
     const config = window.AI_SECRETARY_CONFIG;
+    if (!config || config.identityOnboardingEnabled !== true) {
+      throw new Error("團隊身份申請功能尚未在 Staging 完成驗收。");
+    }
     if (!idToken) {
       throw new Error("請先使用自己的 Google 帳號登入。");
     }
