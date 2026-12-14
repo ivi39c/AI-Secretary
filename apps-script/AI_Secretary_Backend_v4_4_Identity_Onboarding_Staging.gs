@@ -2201,6 +2201,59 @@ function appendIdentityOnboardingAudit_(actorId, memberId, action, status, detai
   sheet.appendRow(row);
 }
 
+/**
+ * 確認同一 Request_ID 不會因前次部分失敗而被改成相反審核決策。
+ * 若稽核紀錄已寫入，重試只能沿用相同決策，讓申請狀態安全收斂。
+ */
+function assertIdentityReviewDecisionConsistent_(requestId, decision) {
+  var spreadsheetId = getRequiredConfig_('SYSTEM_SPREADSHEET_ID');
+  var spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  var sheet = spreadsheet.getSheetByName('Logs_稽核日誌');
+  if (!sheet) {
+    throw new Error('500: Audit log sheet not found');
+  }
+
+  var rows = sheet.getDataRange().getValues();
+  if (!rows.length) {
+    throw new Error('500: Audit log header is missing');
+  }
+
+  var headers = rows[0].map(function(value) {
+    return String(value || '').trim();
+  });
+  var actionColumn = findColumn_(headers, ['Action']);
+  var detailColumn = findColumn_(headers, ['Detail']);
+  if (actionColumn < 0 || detailColumn < 0) {
+    throw new Error('500: Audit log columns are incomplete');
+  }
+
+  var marker = 'Request_ID=' + requestId + ';';
+  var existingDecision = '';
+
+  for (var r = 1; r < rows.length; r++) {
+    var detail = String(rows[r][detailColumn] || '');
+    var action = String(rows[r][actionColumn] || '').trim().toUpperCase();
+    if (detail.indexOf(marker) < 0 ||
+        action.indexOf('IDENTITY_ONBOARDING_') !== 0) {
+      continue;
+    }
+
+    var recordedDecision = action.slice('IDENTITY_ONBOARDING_'.length);
+    if (recordedDecision !== 'APPROVE' && recordedDecision !== 'REJECT') {
+      throw new Error('500: Invalid identity review audit action');
+    }
+    if (existingDecision && existingDecision !== recordedDecision) {
+      throw new Error('500: Conflicting identity review audit events detected');
+    }
+    existingDecision = recordedDecision;
+  }
+
+  if (existingDecision && existingDecision !== decision) {
+    throw new Error('409: A previous review decision is being retried; use ' +
+      existingDecision + ' to complete the request');
+  }
+}
+
 /** ADMIN 核准或拒絕身份申請；核准時才寫入正式 UserIdentities。 */
 function reviewIdentityRequest_(principal, body) {
   assertIdentityOnboardingAdmin_(principal);
@@ -2246,6 +2299,9 @@ function reviewIdentityRequest_(principal, body) {
     if (String(request[columns.Status] || '').trim().toUpperCase() !== 'PENDING') {
       throw new Error('409: Identity request is not pending review');
     }
+
+    // 若前次審核已留下稽核紀錄但未完成狀態更新，只能重試原本決策。
+    assertIdentityReviewDecisionConsistent_(requestId, decision);
 
     var memberId = String(request[columns.Member_ID] || '').trim();
     var subject = String(request[columns.Provider_Subject] || '').trim();
