@@ -2548,7 +2548,7 @@ function doPost(e) {
 
     // 先確認 action 白名單，再進行昂貴的 Token 驗證。
     var allowedActions = [
-      'auth_test', 'listPeople', 'bind_google_identity',
+      'auth_test', 'bind_google_identity',
       'create_ai_binding_code', 'redeem_ai_binding_code',
       'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection',
       'list_bindable_members', 'create_member_binding_code',
@@ -2636,30 +2636,6 @@ function doPost(e) {
       return jsonOutput_({ ok: true, connection: rotated });
     }
 
-    if (action === 'listPeople') {
-      var ownerId = String(body.ownerId || '').trim();
-
-      if (!ownerId) {
-        throw new Error('400: ownerId is required');
-      }
-
-      var result = listPeople_(principal, ownerId, {
-        limit: body.limit,
-        offset: body.offset
-      });
-
-      return jsonOutput_({
-        ok: true,
-        ownerId: result.ownerId,
-        count: result.count,
-        totalCount: result.totalCount,
-        offset: result.offset,
-        limit: result.limit,
-        hasMore: result.hasMore,
-        people: result.people
-      });
-    }
-
     // 理論上不會抵達此處，保留 fail-closed 防線。
     throw new Error('400: Unsupported action');
 
@@ -2685,21 +2661,12 @@ function doPost(e) {
 function doGet(e) {
   var page = e && e.parameter ? String(e.parameter.page || '') : '';
 
-  if (page === 'test') {
-    var apiUrl = ScriptApp.getService().getUrl() || '';
-    var html = TEST_PAGE_HTML.replace('__API_URL__', apiUrl);
-
-    return HtmlService
-      .createHtmlOutput(html)
-      .setTitle('AI Secretary Backend Test');
-  }
-
-  return jsonOutput_({
+  // Staging 僅提供 JSON health response；登入與測試入口統一使用 GitHub Pages。\n\n  return jsonOutput_({
     ok: true,
     service: 'AI Secretary Backend PoC B',
     version: 'v4.4-staging',
     actions: [
-      'auth_test', 'listPeople', 'bind_google_identity',
+      'auth_test', 'bind_google_identity',
       'create_ai_binding_code', 'redeem_ai_binding_code',
       'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection',
       'list_bindable_members', 'create_member_binding_code',
