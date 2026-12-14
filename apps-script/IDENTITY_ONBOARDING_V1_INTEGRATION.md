@@ -11,7 +11,7 @@
 - v4.3 原有 Google 身份驗證、權限表授權與 AI Connection 管理功能。
 - 五個 Identity Onboarding API actions。
 - M001 原有身份綁定流程與紀錄。
-- 原有 `apiEnabled=false`、`gatewayEnabled=false` 安全界線。
+- Staging 不掛接任何 CRM HTTP route；CRM 權限與讀取 helper 僅保留作內部邏輯測試。\n- 前端 `apiEnabled` 與 `identityOnboardingEnabled` 旗標維持關閉，直到 Staging 驗收完成。
 - 單一 `doPost(e)` 與單一 `doGet(e)`。
 
 請在**獨立 Apps Script Staging 專案**建立空白專案後，將完整檔案內容貼入單一 `.gs` 檔案。不要貼回目前正式 v4.3 專案，也不要覆蓋正式部署。
@@ -43,7 +43,7 @@
 
 Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現有 `config.js` 仍指向正式 v4.3，且 `identityOnboardingEnabled: false`，不可在 Staging 驗收前打開。
 
-## 4. GitHub Pages Team Portal 前端現況
+## 3A. CRM API 關閉界線\n\nv4.4 Staging 的 HTTP API 僅提供身份驗證、身份 onboarding 與 AI Connection 管理相關 actions。`listPeople` 已從 POST action allowlist、POST handler 與 GET health actions 移除；`doGet` 不再提供 Apps Script 內嵌測試頁。`listPeople_` 等 CRM 內部 helper 可保留供權限邏輯測試，但不會由 HTTP action 呼叫。\n\n目前不可將此狀態解讀為完整 CRM 功能已通過安全驗證。部署後仍須以實際 HTTP 請求確認未知 CRM actions 一律被拒絕，並確認 GitHub Pages 前端旗標維持關閉。\n\n## 4. GitHub Pages Team Portal 前端現況
 
 目前 `index.html` 與 `app.js` 已加入候選介面與 API 呼叫：
 - 未綁定 Google 帳號可輸入一次性邀請碼，呼叫 `submit_member_identity_request`。
