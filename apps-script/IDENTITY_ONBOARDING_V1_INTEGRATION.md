@@ -58,6 +58,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 - 成員提出申請時，必須同時具備 email_verified 與非空 verified email。
 - Google sub 唯一性檢查會限定 GOOGLE provider，並拒絕正式身份表中同一 Google sub 的重複列。
 - 若前一次核准已將身份寫入正式表，但申請狀態尚未收斂，管理員只能重試 APPROVE 完成核准，不允許改判 REJECT 造成 ACTIVE identity 與 REJECTED request 不一致。
+- 若前次審核已寫入稽核紀錄但申請狀態更新失敗，後續只能重試同一決策，避免同一 Request_ID 出現互相矛盾的 APPROVE/REJECT 紀錄。
 
 這些屬於靜態程式碼層級的防護設計，仍需在 Apps Script 真實環境測試 Spreadsheet 寫入失敗、重試及併發情境。
 
