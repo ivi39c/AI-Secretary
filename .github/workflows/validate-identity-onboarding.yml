@@ -58,5 +58,14 @@ jobs:
           # 未綁定申請必須在 authenticate(body) 之前分流。
           node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf(\"if (action === 'submit_member_identity_request')\");const b=s.indexOf('var principal = authenticate(body)',a);if(a<0||b<0||a>b)process.exit(1);"
 
+
+          # 確認 auth_test 具備分階段診斷，且診斷日誌使用遮蔽後的錯誤訊息。
+          grep -q "function getDiagnosticSafeMessage_(err)" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "function logAuthDiagnostic_(diagnostic, err)" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "function runAuthDiagnosticStep_(diagnostic, stage, callback)" /tmp/ai-secretary-v4-4-staging.js
+          for stage in google_token_verification google_identity_lookup member_record_lookup role_resolution; do
+            grep -q "'$stage'" /tmp/ai-secretary-v4-4-staging.js
+          done
+
           # Staging 不得暴露 CRM HTTP route：白名單、POST handler 與公開 health actions 都不得掛接 listPeople。
           node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf('var allowedActions = [');const b=s.indexOf('];',a);const post=s.slice(s.indexOf('function doPost(e)'),s.indexOf('function doGet(e)'));const get=s.slice(s.indexOf('function doGet(e)'),s.indexOf('const TEST_PAGE_HTML'));if(a<0||b<0||s.slice(a,b).includes('listPeople')||s.slice(a,b).includes('redeem_ai_binding_code')||/action\\s*===\\s*['\\\"](listPeople|redeem_ai_binding_code)['\\\"]/.test(post)||get.includes('listPeople')||get.includes('redeem_ai_binding_code'))process.exit(1);"
