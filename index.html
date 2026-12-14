@@ -90,6 +90,45 @@
           <p class="backend-test-note">綁定碼只會透過 HTTPS 傳送至 Apps Script，不會儲存在瀏覽器儲存空間。成功後請重新執行身份驗證測試。</p>
         </section>
 
+        <section id="ai-connection-panel" class="backend-test-panel" hidden aria-labelledby="ai-connection-title">
+          <div class="backend-test-heading">
+            <p class="eyebrow">AI CONNECTION MANAGEMENT · STAGING</p>
+            <h3 id="ai-connection-title">AI 工具連線管理</h3>
+            <p>使用目前已驗證的 Google 身份管理自己的 AI 連線。配對碼只顯示一次，請在 10 分鐘內交給已設定的 Gateway。</p>
+          </div>
+
+          <label class="binding-label" for="ai-provider">AI 工具類型</label>
+          <select id="ai-provider" class="binding-input">
+            <option value="GPT_ACTIONS">GPT Actions</option>
+            <option value="MUSE_CUSTOM_CONNECTOR">Muse Custom Connector</option>
+            <option value="CLAUDE_CONNECTOR">Claude Connector</option>
+            <option value="MCP_GENERIC">通用 MCP</option>
+          </select>
+          <button id="ai-create-code-button" class="primary-button" type="button">建立一次性配對碼</button>
+          <p id="ai-connection-status" class="backend-test-status" role="status" aria-live="polite">完成後端身份驗證後才能使用。</p>
+          <div id="ai-setup-code-wrap" class="credential-reveal" hidden>
+            <label class="binding-label" for="ai-setup-code">一次性配對碼，僅顯示本次</label>
+            <textarea id="ai-setup-code" class="binding-input credential-value" rows="3" readonly spellcheck="false"></textarea>
+            <button id="ai-copy-setup-code" class="secondary-button" type="button">複製配對碼</button>
+            <p class="backend-test-note">請勿將配對碼貼到公開頻道、截圖或日誌。逾期或遺失時，請重新建立。</p>
+          </div>
+
+          <div class="connection-list-heading">
+            <h4>目前連線</h4>
+            <button id="ai-refresh-connections" class="text-button" type="button">重新整理</button>
+          </div>
+          <div id="ai-connections-list" class="connection-list" aria-live="polite">
+            <p class="backend-test-note">尚未載入連線資料。</p>
+          </div>
+          <div id="ai-rotated-token-wrap" class="credential-reveal" hidden>
+            <label class="binding-label" for="ai-rotated-token">新連線 Token，僅顯示本次</label>
+            <textarea id="ai-rotated-token" class="binding-input credential-value" rows="3" readonly spellcheck="false"></textarea>
+            <button id="ai-copy-rotated-token" class="secondary-button" type="button">複製新 Token</button>
+            <p class="backend-test-note">Gateway 尚未部署，暫時不要將此 Token 設定到任何 AI 工具。此區僅供後端輪替流程驗收。</p>
+          </div>
+          <p class="backend-test-note">目前僅開放身份管理與連線管理。Gateway 尚未部署，AI CRM 存取仍關閉，apiEnabled=false 保持不變。</p>
+        </section>
+
         <div class="divider"><span>安全提醒</span></div>
         <p class="security-note">登入憑證僅暫存在目前頁面的記憶體中。關閉或重新整理頁面後，需要重新登入。</p>
         <p class="api-note">目前僅開放 Staging 身份驗證測試，CRM 名單讀取與寫入功能仍維持關閉。</p>
