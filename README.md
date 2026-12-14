@@ -17,7 +17,7 @@
 4. Branch 選擇 `main`，資料夾選擇 `/ (root)`。
 5. 儲存並等待 GitHub Pages 完成部署。
 
-預期網址：`https://ivi39i.github.io/AI-Secretary/`
+預期網址：`https://ivi39c.github.io/AI-Secretary/`
 
 ## Google OAuth 設定
 
@@ -25,7 +25,7 @@ Google Cloud Console 的 OAuth 2.0 Client ID 類型需為 **Web application**。
 
 在 **Authorized JavaScript origins** 加入：
 
-`https://ivi39i.github.io`
+`https://ivi39c.github.io`
 
 Origin 只包含協定與網域，不包含 `/AI-Secretary/` 路徑。
 
@@ -35,7 +35,7 @@ Origin 只包含協定與網域，不包含 `/AI-Secretary/` 路徑。
 
 GitHub Pages 是本專案唯一的主要前端登入與測試入口：
 
-`https://ivi39i.github.io/AI-Secretary/`
+`https://ivi39c.github.io/AI-Secretary/`
 
 過去 Apps Script 的 `?page=test` 內嵌測試頁曾發生 Google OAuth 登入失敗，因此改由 GitHub Pages 負責 Google 登入與前端操作，再透過 HTTPS API 呼叫 Apps Script。後續前端介面、登入流程、身份綁定與測試工具都應優先在此 Repository 開發。
 
@@ -76,14 +76,14 @@ Apps Script 專注提供後端 API、驗證 Token、判斷權限與執行資料�
 
 為避免 Staging 測試誤連正式 v4.3，新增獨立子路徑：
 
-`https://ivi39i.github.io/AI-Secretary/staging-auth-test/`
+`https://ivi39c.github.io/AI-Secretary/staging-auth-test/`
 
 - `staging-auth-test/index.html`：獨立測試畫面。
 - `staging-auth-test/config.js`：只指向 v4.4 Staging Web App。
 - `staging-auth-test/auth-test.js`：只允許呼叫 `auth_test`。
 - 此入口不提供 CRM、身份邀請、AI Connection 或 Gateway 操作。
 - 原本根目錄的 `config.js` 未修改，正式入口設定保持原樣。
-- Google OAuth Authorized JavaScript Origin 沿用 `https://ivi39i.github.io`。
+- Google OAuth Authorized JavaScript Origin 沿用 `https://ivi39c.github.io`。
 
 此子路徑隨 GitHub Pages 的 `main / root` 部署。部署完成後，先以已綁定的 M001 Google 帳號登入，再手動執行 auth_test。
 
