@@ -278,6 +278,9 @@ function submitMemberIdentityRequest_(body) {
   if (!verified.emailVerified) {
     throw new Error('403: Google account email is not verified');
   }
+  if (!verified.email) {
+    throw new Error('403: Verified Google account email is missing');
+  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
