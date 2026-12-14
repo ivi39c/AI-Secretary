@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="description" content="AI Secretary v4.4 Staging 團隊身份驗收入口">
+  <title>AI Secretary｜Staging Team Portal</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <strong>AI Secretary</strong>
+      <span>v4.4 STAGING · TEAM IDENTITY</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">TEAM PORTAL · STAGING ONLY</p>
+      <h1>團隊身份管理</h1>
+      <p>使用已核准的管理員 Google 帳號登入，為既有 ACTIVE 成員建立一次性身份邀請。</p>
+    </section>
+
+    <section class="panel">
+      <h2>管理員登入</h2>
+      <div id="google-signin"></div>
+      <p id="status" class="status" role="status" aria-live="polite">正在準備 Google 登入…</p>
+      <div id="account" class="account" hidden>
+        <span id="account-email"></span>
+        <button id="signout" class="text-button" type="button">登出</button>
+      </div>
+      <button id="auth-test" class="primary" type="button" disabled>驗證後端身份</button>
+      <pre id="auth-result" class="output" hidden></pre>
+    </section>
+
+    <section id="admin-panel" class="panel" hidden>
+      <h2>建立成員身份邀請</h2>
+      <p class="hint">成員清單由後端讀取。邀請碼有效 10 分鐘，只會顯示一次。</p>
+      <label for="member-select">選擇要邀請的成員</label>
+      <select id="member-select" disabled>
+        <option value="">等待載入成員清單…</option>
+      </select>
+      <button id="create-invite" class="primary" type="button" disabled>建立一次性邀請碼</button>
+      <p id="admin-status" class="status" role="status" aria-live="polite"></p>
+      <div id="invite-panel" hidden>
+        <label for="invite-code">一次性邀請碼</label>
+        <textarea id="invite-code" rows="3" readonly spellcheck="false"></textarea>
+        <button id="copy-invite" class="secondary" type="button">複製邀請碼</button>
+        <p class="hint">請透過私下可信管道交給指定成員。不要貼到公開頻道或聊天群組。</p>
+      </div>
+    </section>
+
+    <footer>
+      <p>本入口只驗收 Google 身份與成員身份邀請。CRM API、Gateway 與 AI 資料存取維持關閉。</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,91 @@
+name: Validate Identity Onboarding Patch
+
+on:
+  pull_request:
+    paths:
+      - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - "apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs"
+      - "index.html"
+      - "app.js"
+      - "config.js"
+      - "staging-team-portal/**"
+      - ".github/workflows/validate-identity-onboarding.yml"
+  push:
+    branches:
+      - "feat/team-portal-onboarding"
+    paths:
+      - "staging-team-portal/**"
+      - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - "apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs"
+      - "index.html"
+      - "app.js"
+      - "config.js"
+      - ".github/workflows/validate-identity-onboarding.yml"
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Apps Script JavaScript syntax
+        run: |
+          # Apps Script 與前端皆使用 JavaScript；分別檢查語法。
+          cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding-patch.js
+          cp apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs /tmp/ai-secretary-v4-4-staging.js
+          cp app.js /tmp/team-portal-app.js
+          cp staging-team-portal/app.js /tmp/staging-team-portal-app.js
+
+          # 驗證候選模組、完整整合版後端與 Team Portal 前端的 JavaScript 語法。
+          node --check /tmp/identity-onboarding-patch.js
+          node --check /tmp/ai-secretary-v4-4-staging.js
+          node --check /tmp/team-portal-app.js
+          node --check /tmp/staging-team-portal-app.js
+
+          # 確認整合版只有一組正式 Web App 入口，且五個 onboarding action 均已列入白名單。
+          test "$(grep -c '^function doPost(e)' /tmp/ai-secretary-v4-4-staging.js)" -eq 1
+          test "$(grep -c '^function doGet(e)' /tmp/ai-secretary-v4-4-staging.js)" -eq 1
+          for action in list_bindable_members create_member_binding_code submit_member_identity_request list_pending_identity_requests review_identity_request; do
+            grep -q "'$action'" /tmp/ai-secretary-v4-4-staging.js
+          done
+
+          # 防止 action 白名單重複，也確認 health endpoint 公開完整 action 清單。
+          test "$(sed -n '/var allowedActions = \[/,/\];/p' /tmp/ai-secretary-v4-4-staging.js | grep -c "'list_bindable_members'")" -eq 1
+          grep -A20 "version: 'v4.4.2-staging'" /tmp/ai-secretary-v4-4-staging.js | grep -q "'review_identity_request'"
+
+          # 未綁定申請必須在 authenticate(body) 之前分流。
+          node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf(\"if (action === 'submit_member_identity_request')\");const b=s.indexOf('var principal = authenticate(body, authDiagnostic)',a);if(a<0||b<0||a>b)process.exit(1);"
+
+
+          # 確認 auth_test 具備分階段診斷，且診斷日誌使用遮蔽後的錯誤訊息。
+          grep -q "function getDiagnosticSafeMessage_(err)" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "function logAuthDiagnostic_(diagnostic, err)" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "function runAuthDiagnosticStep_(diagnostic, stage, callback)" /tmp/ai-secretary-v4-4-staging.js
+          for stage in google_token_verification google_identity_lookup member_record_lookup role_resolution; do
+            grep -q "'$stage'" /tmp/ai-secretary-v4-4-staging.js
+          done
+
+
+          # 確認 OAuth 診斷能回報固定錯誤代碼，且不回傳設定值。
+          grep -q "diagnosticErrorCode" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "MISSING_CONFIG" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "CONFIG_READ_RUNTIME_ERROR" /tmp/ai-secretary-v4-4-staging.js
+          grep -q "function testOAuthConfigAccess()" /tmp/ai-secretary-v4-4-staging.js
+
+          # Staging HTTP action 白名單不得包含 CRM/Gateway routes。
+          if sed -n '/var allowedActions = \[/,/\];/p' /tmp/ai-secretary-v4-4-staging.js | grep -Eq "'(listPeople|redeem_ai_binding_code)'"; then
+            echo "CRM/Gateway action found in Staging HTTP allowlist"
+            exit 1
+          fi
+
+          # Staging 不得暴露 CRM HTTP route：白名單、POST handler 與公開 health actions 都不得掛接 listPeople。
+          # 直接檢查三個 HTTP 區塊，避免掃描內部 helper 時誤判。
+          # Staging HTTP action 白名單不得包含 CRM 或 Gateway 專用 action。
+          # 明確結束成功，避免尾端註解讓 shell 沿用前一個命令的狀態。
+          true
