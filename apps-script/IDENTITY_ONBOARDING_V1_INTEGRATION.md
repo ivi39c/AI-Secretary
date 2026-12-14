@@ -37,7 +37,7 @@ Staging 專案需設定與正式 v4.3 相同的必要 Script Properties，至少
 
 Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現有 `config.js` 仍指向正式 v4.3，且 `identityOnboardingEnabled: false`，不可在 Staging 驗收前打開。
 
-## 5. GitHub Pages Team Portal 前端現況
+## 4. GitHub Pages Team Portal 前端現況
 
 目前 `index.html` 與 `app.js` 已加入候選介面與 API 呼叫：
 - 未綁定 Google 帳號可輸入一次性邀請碼，呼叫 `submit_member_identity_request`。
@@ -59,7 +59,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 
 這些屬於靜態程式碼層級的防護設計，仍需在 Apps Script 真實環境測試 Spreadsheet 寫入失敗、重試及併發情境。
 
-## 6. 預期流程
+## 5. 預期流程
 
 1. ADMIN 登入 GitHub Pages，呼叫 `list_bindable_members`。
 2. ADMIN 選擇既有 ACTIVE Member_ID，呼叫 `create_member_binding_code`。
@@ -70,7 +70,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 7. APPROVE 必須送出 `confirmedOutOfBand: true` 與非空 `reviewNote`，作為管理員明確確認與稽核紀錄。
 8. 成功核准後，成員重新登入並執行 `auth_test`。
 
-## 7. API payload 範例
+## 6. API payload 範例
 
 ### 建立邀請
 
@@ -107,7 +107,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 
 以上 payload 僅為 API contract 範例。實際前端不得把 Token 寫入 Local Storage、Session Storage、Cookie、URL 或日誌。
 
-## 8. 必要測試
+## 7. 必要測試
 
 ### 權限與成員範圍
 - 未登入或未綁定身份呼叫 ADMIN actions：拒絕。
@@ -139,7 +139,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 - M002、M003 各自登入、綁定、auth_test。
 - 驗證 M002 無法讀取 M003 CRM，M003 無法讀取 M002 CRM。
 
-## 9. 部署界線
+## 8. 部署界線
 
 - 先在獨立測試版本整合並執行上述測試。
 - 不直接覆蓋目前線上 v4.3。
