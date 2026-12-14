@@ -535,6 +535,7 @@ function reviewIdentityRequest_(principal, body) {
       }
 
       var placeholderRow = -1;
+      var partialApprovalRow = -1;
       var identityAlreadyWritten = false;
 
       for (var ir = 1; ir < identityRows.length; ir++) {
@@ -544,10 +545,18 @@ function reviewIdentityRequest_(principal, body) {
         var existingStatus = String(identityRows[ir][iiStatus] || '').trim().toUpperCase();
 
         if (existingSubject === subject) {
-          // 允許同一申請在部分寫入後安全重試，但絕不接受綁到其他 Member_ID。
+          // 同一 Member 的相同 Google sub 若已部分寫入，可在重試時完成 ACTIVE 狀態。
           if (existingMember === memberId && existingProvider === 'GOOGLE' &&
               existingStatus === 'ACTIVE') {
             identityAlreadyWritten = true;
+            continue;
+          }
+          if (existingMember === memberId && existingProvider === 'GOOGLE' &&
+              existingStatus === 'PENDING') {
+            if (partialApprovalRow >= 0) {
+              throw new Error('500: Duplicate partial identity approval rows detected');
+            }
+            partialApprovalRow = ir + 1;
             continue;
           }
           throw new Error('409: Google identity is already registered');
@@ -564,16 +573,30 @@ function reviewIdentityRequest_(principal, body) {
         }
       }
 
-      if (!identityAlreadyWritten && placeholderRow >= 0) {
-        identitySheet.getRange(placeholderRow, iiProvider + 1).setValue('GOOGLE');
-        identitySheet.getRange(placeholderRow, iiSubject + 1).setValue(subject);
-        identitySheet.getRange(placeholderRow, iiStatus + 1).setValue('ACTIVE');
+      if (!identityAlreadyWritten && partialApprovalRow >= 0) {
+        // 上次可能已寫入 Provider 與 Subject，僅 Status 尚未成功，這次補齊即可。
+        identitySheet.getRange(partialApprovalRow, iiStatus + 1).setValue('ACTIVE');
         if (iiNote >= 0) {
-          identitySheet.getRange(placeholderRow, iiNote + 1).setValue(
+          identitySheet.getRange(partialApprovalRow, iiNote + 1).setValue(
             'Approved via onboarding request ' + requestId +
             ' by ' + principal.userId + ' at ' + new Date().toISOString()
           );
         }
+      } else if (!identityAlreadyWritten && placeholderRow >= 0) {
+        // 使用單列 read-modify-write，降低多次 setValue 造成的部分成功風險。
+        var placeholderValues = identitySheet.getRange(
+          placeholderRow, 1, 1, identitySheet.getLastColumn()
+        ).getValues()[0];
+        placeholderValues[iiProvider] = 'GOOGLE';
+        placeholderValues[iiSubject] = subject;
+        placeholderValues[iiStatus] = 'ACTIVE';
+        if (iiNote >= 0) {
+          placeholderValues[iiNote] = 'Approved via onboarding request ' + requestId +
+            ' by ' + principal.userId + ' at ' + new Date().toISOString();
+        }
+        identitySheet.getRange(
+          placeholderRow, 1, 1, placeholderValues.length
+        ).setValues([placeholderValues]);
       } else if (!identityAlreadyWritten) {
         var newIdentityRow = new Array(identitySheet.getLastColumn()).fill('');
         newIdentityRow[iiId] = 'ID-' + Utilities.getUuid();
