@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - "index.html"
+      - "app.js"
       - ".github/workflows/validate-identity-onboarding.yml"
   push:
     branches:
@@ -26,6 +28,8 @@ jobs:
 
       - name: Check Apps Script JavaScript syntax
         run: |
-          # Apps Script 使用 JavaScript 語法；複製成 .js 供 Node parser 檢查。
+          # Apps Script 與前端皆使用 JavaScript；分別檢查語法。
           cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding.js
+          cp app.js /tmp/team-portal-app.js
           node --check /tmp/identity-onboarding.js
+          node --check /tmp/team-portal-app.js
