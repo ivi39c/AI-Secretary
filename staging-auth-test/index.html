@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="AI Secretary v4.4 Staging 身份驗證測試入口">
+  <title>AI Secretary｜v4.4 Staging 身份驗證</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./auth-test.js" defer></script>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="../" aria-label="AI Secretary 首頁">
+        <span class="brand-mark">A</span><span>AI Secretary</span>
+      </a>
+      <span class="environment">V4.4 STAGING · AUTH ONLY</span>
+    </header>
+
+    <section class="login-layout" aria-labelledby="page-title">
+      <div class="intro">
+        <p class="eyebrow">ISOLATED STAGING ENVIRONMENT</p>
+        <h1 id="page-title">身份驗證<br>獨立測試入口。</h1>
+        <p class="intro-copy">此頁只連接 v4.4 Staging，用於確認 Google 登入身份與成員資料的對應結果。</p>
+        <div class="feature-list" aria-label="測試範圍">
+          <div><span class="feature-dot"></span>Google 登入</div>
+          <div><span class="feature-dot"></span>auth_test 身份驗證</div>
+          <div><span class="feature-dot"></span>正式 CRM 與 Gateway 維持隔離</div>
+        </div>
+      </div>
+
+      <section class="login-card" aria-labelledby="login-title">
+        <div class="card-heading">
+          <p class="eyebrow">STAGING AUTH TEST</p>
+          <h2 id="login-title">登入測試環境</h2>
+          <p>請使用已綁定的 Google 帳號</p>
+        </div>
+
+        <div id="google-signin" class="google-signin" aria-label="Google 登入"></div>
+        <p id="status" class="status" role="status" aria-live="polite">正在準備 Google 登入…</p>
+
+        <section id="account-panel" class="account-panel" hidden>
+          <div class="account-avatar" aria-hidden="true">✓</div>
+          <div class="account-details">
+            <strong id="account-name">Google 帳號已登入</strong>
+            <span id="account-email"></span>
+          </div>
+          <button id="signout-button" class="text-button" type="button">登出</button>
+        </section>
+
+        <section id="auth-test-panel" class="backend-test-panel" hidden aria-labelledby="auth-test-title">
+          <div class="backend-test-heading">
+            <p class="eyebrow">BACKEND IDENTITY CHECK</p>
+            <h3 id="auth-test-title">後端身份驗證</h3>
+            <p>手動呼叫 v4.4 Staging 的 auth_test。此操作不讀取或修改 CRM。</p>
+          </div>
+          <button id="auth-test-button" class="primary-button" type="button">執行 auth_test</button>
+          <p id="auth-test-status" class="backend-test-status" role="status" aria-live="polite">登入後可執行身份驗證。</p>
+          <pre id="auth-test-output" class="backend-test-output" aria-live="polite"></pre>
+          <p class="backend-test-note">Google ID Token 僅暫存在目前頁面的記憶體中。關閉或重新整理頁面後，需要重新登入。</p>
+        </section>
+
+        <div class="divider"><span>測試邊界</span></div>
+        <p class="security-note">此入口只會送出 auth_test。頁面沒有 CRM、身份邀請、AI Connection 或 Gateway 操作。</p>
+        <p class="api-note">Staging API：v4.4-staging。正式 v4.3 設定不受此頁影響。</p>
+      </section>
+    </section>
+
+    <footer class="footer">
+      <span>AI Secretary</span><span>Isolated staging · Auth only</span>
+    </footer>
+  </main>
+</body>
+</html>
