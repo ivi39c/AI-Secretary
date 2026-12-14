@@ -35,6 +35,22 @@
   const aiRotatedTokenWrap = document.getElementById("ai-rotated-token-wrap");
   const aiRotatedTokenOutput = document.getElementById("ai-rotated-token");
   const aiCopyRotatedTokenButton = document.getElementById("ai-copy-rotated-token");
+  // Team Portal 身份 onboarding 介面元素。
+  const identityClaimPanel = document.getElementById("identity-claim-panel");
+  const identityInviteCodeInput = document.getElementById("identity-invite-code");
+  const identitySubmitButton = document.getElementById("identity-submit-button");
+  const identityClaimStatus = document.getElementById("identity-claim-status");
+  const identityClaimOutput = document.getElementById("identity-claim-output");
+  const identityAdminPanel = document.getElementById("identity-admin-panel");
+  const identityMemberSelect = document.getElementById("identity-member-select");
+  const identityCreateInviteButton = document.getElementById("identity-create-invite-button");
+  const identityInviteWrap = document.getElementById("identity-invite-wrap");
+  const identityInviteOutput = document.getElementById("identity-invite-output");
+  const identityCopyInviteButton = document.getElementById("identity-copy-invite-button");
+  const identityRefreshRequestsButton = document.getElementById("identity-refresh-requests-button");
+  const identityPendingList = document.getElementById("identity-pending-list");
+  const identityAdminStatus = document.getElementById("identity-admin-status");
+
 
 
   // 只有最近一次 auth_test 成功確認的 principal 才能解鎖 CRM 測試。
@@ -63,6 +79,12 @@
     bindingPanel.hidden = true;
     crmSmokePanel.hidden = true;
     aiConnectionPanel.hidden = true;
+    identityClaimPanel.hidden = true;
+    identityAdminPanel.hidden = true;
+    identityInviteWrap.hidden = true;
+    identityInviteOutput.value = "";
+    identityInviteCodeInput.value = "";
+    identityPendingList.textContent = "尚未載入申請資料。";
     aiSetupCodeWrap.hidden = true;
     aiSetupCodeOutput.value = "";
     aiRotatedTokenWrap.hidden = true;
@@ -183,7 +205,9 @@
       document.getElementById("account-name").textContent = "Google 帳號已登入";
       accountPanel.hidden = false;
       backendTestPanel.hidden = false;
-      bindingPanel.hidden = false;
+      bindingPanel.hidden = true;
+      identityClaimPanel.hidden = false;
+      identityAdminPanel.hidden = true;
       crmSmokePanel.hidden = true;
       crmSmokeButton.disabled = true;
       authenticatedPrincipal = null;
@@ -260,6 +284,14 @@
       if (response.ok && result && result.ok === true && result.principal) {
         authenticatedPrincipal = result.principal;
         aiConnectionPanel.hidden = false;
+        identityClaimPanel.hidden = true;
+        const isAdmin = authenticatedPrincipal.role === "ADMIN" &&
+          authenticatedPrincipal.status === "ACTIVE";
+        identityAdminPanel.hidden = !isAdmin;
+        if (isAdmin) {
+          loadBindableMembers();
+          loadPendingIdentityRequests();
+        }
         aiSetupCodeWrap.hidden = true;
         aiSetupCodeOutput.value = "";
         aiRotatedTokenWrap.hidden = true;
@@ -613,6 +645,260 @@
     }
   }
 
+
+  // 身份申請不需要既有 Member Identity，因此使用 Google ID Token 直接呼叫公開 onboarding action。
+  async function callIdentityOnboardingApi(action, extra) {
+    const config = window.AI_SECRETARY_CONFIG;
+    if (!idToken) {
+      throw new Error("請先使用自己的 Google 帳號登入。");
+    }
+    if (!config || !config.apiUrl) {
+      throw new Error("缺少 Apps Script API URL 設定。");
+    }
+
+    const response = await fetch(config.apiUrl, {
+      method: "POST",
+      mode: "cors",
+      redirect: "follow",
+      cache: "no-store",
+      credentials: "omit",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(Object.assign({
+        action: action,
+        idToken: idToken
+      }, extra || {}))
+    });
+
+    const responseText = await response.text();
+    let result;
+    try {
+      result = JSON.parse(responseText);
+    } catch (error) {
+      throw new Error("後端回應不是可解析的 JSON，請檢查 Apps Script 執行項目。");
+    }
+    if (!response.ok || !result || result.ok !== true) {
+      throw new Error((result && (result.error || result.code || result.message)) ||
+        ("HTTP " + response.status));
+    }
+    return result;
+  }
+
+  // 未綁定成員提交一次性邀請碼，建立待管理員核准的身份申請。
+  async function submitIdentityRequest() {
+    const inviteCode = identityInviteCodeInput.value.trim();
+    if (!idToken || !inviteCode) {
+      identityClaimStatus.textContent = "請先登入並輸入管理員提供的邀請碼。";
+      identityClaimStatus.dataset.state = "error";
+      return;
+    }
+
+    identitySubmitButton.disabled = true;
+    identityClaimStatus.textContent = "正在驗證 Google 身份與邀請碼……";
+    identityClaimStatus.dataset.state = "info";
+    identityClaimOutput.textContent = "";
+
+    try {
+      const result = await callIdentityOnboardingApi("submit_member_identity_request", {
+        inviteCode: inviteCode
+      });
+      const request = result.request || {};
+      identityClaimStatus.textContent = "申請已送出，等待管理員核准。核准前不會開放 CRM。";
+      identityClaimStatus.dataset.state = "success";
+      identityClaimOutput.textContent = JSON.stringify({
+        requestId: request.requestId,
+        memberId: request.memberId,
+        email: request.email,
+        status: request.status
+      }, null, 2);
+    } catch (error) {
+      identityClaimStatus.textContent = "身份申請未完成：" + error.message;
+      identityClaimStatus.dataset.state = "error";
+    } finally {
+      // 邀請碼只在本次送出時使用，無論結果如何都清除。
+      identityInviteCodeInput.value = "";
+      identitySubmitButton.disabled = false;
+    }
+  }
+
+  // 載入後端依真實成員表產生的可邀請名單，不由前端自訂 Member_ID。
+  async function loadBindableMembers() {
+    identityMemberSelect.textContent = "";
+    const loadingOption = document.createElement("option");
+    loadingOption.value = "";
+    loadingOption.textContent = "正在載入可邀請成員…";
+    identityMemberSelect.appendChild(loadingOption);
+
+    try {
+      const result = await callAiConnectionApi("list_bindable_members");
+      const members = result.result && result.result.members;
+      identityMemberSelect.textContent = "";
+      if (!Array.isArray(members) || members.length === 0) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "目前沒有可邀請的成員";
+        identityMemberSelect.appendChild(option);
+        identityCreateInviteButton.disabled = true;
+        return;
+      }
+
+      members.forEach(function (member) {
+        const option = document.createElement("option");
+        option.value = member.memberId;
+        option.textContent = member.name + "（" + member.memberId + "）";
+        identityMemberSelect.appendChild(option);
+      });
+      identityCreateInviteButton.disabled = false;
+    } catch (error) {
+      identityMemberSelect.textContent = "";
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "名單載入失敗：" + error.message;
+      identityMemberSelect.appendChild(option);
+      identityCreateInviteButton.disabled = true;
+      identityAdminStatus.textContent = "無法載入可邀請成員。";
+      identityAdminStatus.dataset.state = "error";
+    }
+  }
+
+  // ADMIN 為選定的既有成員建立一次性邀請碼，明文只顯示本次。
+  async function createMemberIdentityInvite() {
+    const memberId = identityMemberSelect.value;
+    if (!memberId) {
+      identityAdminStatus.textContent = "請先選擇一位成員。";
+      identityAdminStatus.dataset.state = "error";
+      return;
+    }
+
+    identityCreateInviteButton.disabled = true;
+    identityInviteWrap.hidden = true;
+    identityInviteOutput.value = "";
+    identityAdminStatus.textContent = "正在建立一次性邀請碼……";
+    identityAdminStatus.dataset.state = "info";
+
+    try {
+      const result = await callAiConnectionApi("create_member_binding_code", {
+        memberId: memberId
+      });
+      const invite = result.invitation || {};
+      identityInviteOutput.value = invite.inviteCode || "";
+      identityInviteWrap.hidden = !invite.inviteCode;
+      identityAdminStatus.textContent = "已為 " + memberId +
+        " 建立邀請碼，有效期限至 " + (invite.expiresAt || "10 分鐘內") + "。";
+      identityAdminStatus.dataset.state = "success";
+    } catch (error) {
+      identityAdminStatus.textContent = "邀請碼建立失敗：" + error.message;
+      identityAdminStatus.dataset.state = "error";
+    } finally {
+      identityCreateInviteButton.disabled = false;
+    }
+  }
+
+  // 以 DOM textContent 呈現待審核申請，避免將 API 內容插入 HTML。
+  function renderPendingIdentityRequests(requests) {
+    identityPendingList.textContent = "";
+    if (!Array.isArray(requests) || requests.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "backend-test-note";
+      empty.textContent = "目前沒有待審核申請。";
+      identityPendingList.appendChild(empty);
+      return;
+    }
+
+    requests.forEach(function (request) {
+      const item = document.createElement("article");
+      item.className = "connection-item";
+
+      const details = document.createElement("div");
+      details.className = "connection-details";
+
+      const title = document.createElement("strong");
+      title.textContent = request.memberId + " · " + request.verifiedEmail;
+      const meta = document.createElement("span");
+      meta.textContent = "Google Email 已驗證：" +
+        (request.emailVerified ? "是" : "否") +
+        "｜申請時間：" + (request.createdAt || "未知");
+      details.appendChild(title);
+      details.appendChild(meta);
+      item.appendChild(details);
+
+      const actions = document.createElement("div");
+      actions.className = "connection-actions";
+
+      const approveButton = document.createElement("button");
+      approveButton.type = "button";
+      approveButton.className = "secondary-button";
+      approveButton.textContent = "核准身份";
+      approveButton.addEventListener("click", function () {
+        reviewIdentityRequest(request, "APPROVE");
+      });
+
+      const rejectButton = document.createElement("button");
+      rejectButton.type = "button";
+      rejectButton.className = "danger-button";
+      rejectButton.textContent = "拒絕申請";
+      rejectButton.addEventListener("click", function () {
+        reviewIdentityRequest(request, "REJECT");
+      });
+
+      actions.appendChild(approveButton);
+      actions.appendChild(rejectButton);
+      item.appendChild(actions);
+      identityPendingList.appendChild(item);
+    });
+  }
+
+  // 管理員核准前必須先透過可信管道確認帳號持有人，並留下稽核說明。
+  async function reviewIdentityRequest(request, decision) {
+    const promptText = decision === "APPROVE"
+      ? "請先透過團隊既有可信管道確認此帳號由指定成員本人持有。請輸入核對方式與結果，作為稽核紀錄："
+      : "請輸入拒絕原因：";
+    const note = window.prompt(promptText);
+    if (note === null) return;
+    if (!note.trim()) {
+      identityAdminStatus.textContent = "請填寫審核紀錄後再繼續。";
+      identityAdminStatus.dataset.state = "error";
+      return;
+    }
+
+    if (decision === "APPROVE" &&
+        !window.confirm("確認已核對 " + request.verifiedEmail +
+          " 的帳號持有人，確定核准綁定到 " + request.memberId + "？")) {
+      return;
+    }
+
+    identityAdminStatus.textContent = "正在送出審核結果……";
+    identityAdminStatus.dataset.state = "info";
+
+    try {
+      await callAiConnectionApi("review_identity_request", {
+        requestId: request.requestId,
+        decision: decision,
+        confirmedOutOfBand: decision === "APPROVE",
+        reviewNote: note.trim()
+      });
+      identityAdminStatus.textContent = decision === "APPROVE"
+        ? "身份已核准。請該成員重新登入並執行 auth_test。"
+        : "申請已拒絕。";
+      identityAdminStatus.dataset.state = "success";
+      await loadPendingIdentityRequests();
+      await loadBindableMembers();
+    } catch (error) {
+      identityAdminStatus.textContent = "審核未完成：" + error.message;
+      identityAdminStatus.dataset.state = "error";
+    }
+  }
+
+  // 管理員查看待審核身份申請。
+  async function loadPendingIdentityRequests() {
+    identityPendingList.textContent = "正在載入待審核申請……";
+    try {
+      const result = await callAiConnectionApi("list_pending_identity_requests");
+      renderPendingIdentityRequests(result.result && result.result.requests);
+    } catch (error) {
+      identityPendingList.textContent = "申請清單讀取失敗：" + error.message;
+    }
+  }
+
   // 初始化 Google Identity Services。
   function initializeGoogleSignIn() {
     const config = window.AI_SECRETARY_CONFIG;
@@ -653,7 +939,15 @@
   // 手動觸發後端身份驗證，不會呼叫 listPeople 或讀取 CRM。
   backendTestButton.addEventListener("click", runBackendAuthTest);
 
-  // 手動觸發 M001 首次身份綁定。
+  // Team Portal 身份 onboarding 操作。
+  identitySubmitButton.addEventListener("click", submitIdentityRequest);
+  identityCreateInviteButton.addEventListener("click", createMemberIdentityInvite);
+  identityRefreshRequestsButton.addEventListener("click", loadPendingIdentityRequests);
+  identityCopyInviteButton.addEventListener("click", function () {
+    copyAiCredential(identityInviteOutput.value, "身份邀請碼");
+  });
+
+  // 保留舊版 M001 綁定事件，僅供既有回溯頁面使用。
   bindingButton.addEventListener("click", runM001Binding);
 
   // 手動觸發 AI Connection 配對碼與連線管理。
