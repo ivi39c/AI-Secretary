@@ -23,6 +23,19 @@
   const crmSmokeButton = document.getElementById("crm-smoke-button");
   const crmSmokeStatus = document.getElementById("crm-smoke-status");
   const crmSmokeOutput = document.getElementById("crm-smoke-output");
+  const aiConnectionPanel = document.getElementById("ai-connection-panel");
+  const aiProviderSelect = document.getElementById("ai-provider");
+  const aiCreateCodeButton = document.getElementById("ai-create-code-button");
+  const aiConnectionStatus = document.getElementById("ai-connection-status");
+  const aiSetupCodeWrap = document.getElementById("ai-setup-code-wrap");
+  const aiSetupCodeOutput = document.getElementById("ai-setup-code");
+  const aiCopySetupCodeButton = document.getElementById("ai-copy-setup-code");
+  const aiRefreshConnectionsButton = document.getElementById("ai-refresh-connections");
+  const aiConnectionsList = document.getElementById("ai-connections-list");
+  const aiRotatedTokenWrap = document.getElementById("ai-rotated-token-wrap");
+  const aiRotatedTokenOutput = document.getElementById("ai-rotated-token");
+  const aiCopyRotatedTokenButton = document.getElementById("ai-copy-rotated-token");
+
 
   // 只有最近一次 auth_test 成功確認的 principal 才能解鎖 CRM 測試。
   let authenticatedPrincipal = null;
@@ -49,6 +62,12 @@
     backendTestPanel.hidden = true;
     bindingPanel.hidden = true;
     crmSmokePanel.hidden = true;
+    aiConnectionPanel.hidden = true;
+    aiSetupCodeWrap.hidden = true;
+    aiSetupCodeOutput.value = "";
+    aiRotatedTokenWrap.hidden = true;
+    aiRotatedTokenOutput.value = "";
+    aiConnectionsList.textContent = "尚未載入連線資料。";
     crmSmokeButton.disabled = true;
     authenticatedPrincipal = null;
     setCrmSmokeResult("完成身份驗證後才能執行。", "info", "");
@@ -194,6 +213,9 @@
     // 每次重新驗證前先撤銷舊的前端測試資格，避免沿用過期 principal。
     authenticatedPrincipal = null;
     crmSmokePanel.hidden = true;
+    aiConnectionPanel.hidden = true;
+    aiSetupCodeWrap.hidden = true;
+    aiRotatedTokenWrap.hidden = true;
     crmSmokeButton.disabled = true;
     setCrmSmokeResult("等待本次身份驗證結果。", "info", "");
 
@@ -224,6 +246,7 @@
       try {
         result = JSON.parse(responseText);
       } catch (parseError) {
+        aiConnectionPanel.hidden = true;
         setBackendTestResult(
           "後端有回應，但內容不是可解析的 JSON。",
           "error",
@@ -236,6 +259,12 @@
       const output = JSON.stringify(result, null, 2);
       if (response.ok && result && result.ok === true && result.principal) {
         authenticatedPrincipal = result.principal;
+        aiConnectionPanel.hidden = false;
+        aiSetupCodeWrap.hidden = true;
+        aiSetupCodeOutput.value = "";
+        aiRotatedTokenWrap.hidden = true;
+        aiRotatedTokenOutput.value = "";
+        setAiConnectionStatus("身份已驗證。可建立配對碼或查看自己的連線。", "success");
         const isM001Admin =
           authenticatedPrincipal.userId === "M001" &&
           authenticatedPrincipal.role === "ADMIN" &&
@@ -250,12 +279,14 @@
           isM001Admin ? "success" : "error",
           ""
         );
+        loadAiConnections();
         setBackendTestResult(
           "後端身份驗證成功。這次測試沒有讀取或修改 CRM。",
           "success",
           output
         );
       } else {
+        aiConnectionPanel.hidden = true;
         const errorMessage =
           (result && (result.message || result.error || result.code)) ||
           ("HTTP " + response.status);
@@ -266,6 +297,7 @@
         );
       }
     } catch (error) {
+      aiConnectionPanel.hidden = true;
       // fetch 發生 TypeError 時，常見原因包含 CORS 或 ContentService 重新導向。
       // 此時無法單憑前端錯誤判斷後端是否已收到請求。
       const detail = error && error.message ? error.message : String(error);
@@ -347,6 +379,240 @@
     }
   }
 
+
+  // 統一更新 AI Connection 管理區的狀態訊息。
+  function setAiConnectionStatus(message, state) {
+    aiConnectionStatus.textContent = message;
+    aiConnectionStatus.dataset.state = state || "info";
+  }
+
+  // 以 Web Crypto 產生 32 bytes 安全亂數，並編碼為 Base64URL。
+  function createSecureCredential(prefix) {
+    if (!window.crypto || !window.crypto.getRandomValues) {
+      throw new Error("目前瀏覽器不支援安全亂數，請使用 HTTPS 的現代瀏覽器。");
+    }
+    const bytes = new Uint8Array(32);
+    window.crypto.getRandomValues(bytes);
+    let binary = "";
+    bytes.forEach(function (byte) {
+      binary += String.fromCharCode(byte);
+    });
+    const base64Url = btoa(binary)
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/g, "");
+    return prefix + base64Url;
+  }
+
+  // 所有 AI Connection 管理請求都使用目前頁面記憶體中的 Google ID Token。
+  async function callAiConnectionApi(action, extra) {
+    const config = window.AI_SECRETARY_CONFIG;
+    if (!idToken || !authenticatedPrincipal) {
+      throw new Error("登入身份尚未通過後端驗證，請重新執行 auth_test。");
+    }
+    if (!config || !config.apiUrl) {
+      throw new Error("缺少 Apps Script API URL 設定。");
+    }
+
+    const response = await fetch(config.apiUrl, {
+      method: "POST",
+      mode: "cors",
+      redirect: "follow",
+      cache: "no-store",
+      credentials: "omit",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(Object.assign({
+        action: action,
+        idToken: idToken
+      }, extra || {}))
+    });
+
+    const responseText = await response.text();
+    let result;
+    try {
+      result = JSON.parse(responseText);
+    } catch (error) {
+      throw new Error("後端回應不是可解析的 JSON，請檢查 Apps Script 執行項目。");
+    }
+    if (!response.ok || !result || result.ok !== true) {
+      const safeMessage = result && (result.error || result.code);
+      throw new Error(safeMessage || ("HTTP " + response.status));
+    }
+    return result;
+  }
+
+  // 建立一次性配對碼。明文只在記憶體與畫面中短暫存在，後端只儲存 SHA-256。
+  async function createAiSetupCode() {
+    aiCreateCodeButton.disabled = true;
+    aiSetupCodeWrap.hidden = true;
+    aiSetupCodeOutput.value = "";
+    aiRotatedTokenWrap.hidden = true;
+    aiRotatedTokenOutput.value = "";
+    setAiConnectionStatus("正在產生安全配對碼並向後端註冊……", "info");
+
+    try {
+      const setupCode = createSecureCredential("koto_setup_v1_");
+      const provider = aiProviderSelect.value;
+      const result = await callAiConnectionApi("create_ai_binding_code", {
+        provider: provider,
+        setupCode: setupCode
+      });
+
+      // 後端成功寫入雜湊後，才將原始配對碼顯示一次。
+      aiSetupCodeOutput.value = setupCode;
+      aiSetupCodeWrap.hidden = false;
+      setAiConnectionStatus(
+        "配對碼已建立，有效期限至 " + result.binding.expiresAt + "。請在 10 分鐘內使用。",
+        "success"
+      );
+    } catch (error) {
+      // 若發生 CORS 或網路錯誤，後端可能已完成寫入但瀏覽器讀不到回應。
+      setAiConnectionStatus(
+        "配對碼建立結果未能確認：" + error.message + "。若後端可能已收到請求，請重新建立新配對碼。",
+        "error"
+      );
+    } finally {
+      aiCreateCodeButton.disabled = false;
+    }
+  }
+
+  // 將自己的連線資料以 DOM 純文字建立，避免把 API 資料插入 HTML。
+  function renderAiConnections(connections) {
+    aiConnectionsList.textContent = "";
+    if (!Array.isArray(connections) || connections.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "backend-test-note";
+      empty.textContent = "目前沒有 AI 工具連線。";
+      aiConnectionsList.appendChild(empty);
+      return;
+    }
+
+    const config = window.AI_SECRETARY_CONFIG || {};
+    const gatewayReady = config.gatewayEnabled === true;
+
+    connections.forEach(function (connection) {
+      const item = document.createElement("article");
+      item.className = "connection-item";
+
+      const details = document.createElement("div");
+      details.className = "connection-details";
+
+      const title = document.createElement("strong");
+      title.textContent = connection.provider + " · " + connection.connectionId;
+      const meta = document.createElement("span");
+      meta.textContent = "狀態：" + connection.status +
+        "｜建立：" + (connection.createdAt || "未知") +
+        "｜到期：" + (connection.expiresAt || "未知");
+      details.appendChild(title);
+      details.appendChild(meta);
+      item.appendChild(details);
+
+      const actions = document.createElement("div");
+      actions.className = "connection-actions";
+
+      if (String(connection.status).toUpperCase() === "ACTIVE") {
+        const rotateButton = document.createElement("button");
+        rotateButton.type = "button";
+        rotateButton.className = "secondary-button";
+        rotateButton.textContent = gatewayReady ? "輪替 Token" : "輪替（Gateway 尚未就緒）";
+        rotateButton.disabled = !gatewayReady;
+        rotateButton.addEventListener("click", function () {
+          rotateAiConnection(connection.connectionId, connection.provider);
+        });
+        actions.appendChild(rotateButton);
+
+        const revokeButton = document.createElement("button");
+        revokeButton.type = "button";
+        revokeButton.className = "danger-button";
+        revokeButton.textContent = "撤銷連線";
+        revokeButton.addEventListener("click", function () {
+          revokeAiConnection(connection.connectionId);
+        });
+        actions.appendChild(revokeButton);
+      }
+
+      item.appendChild(actions);
+      aiConnectionsList.appendChild(item);
+    });
+  }
+
+  // 從後端取得目前 Google 身份自己的連線清單。
+  async function loadAiConnections() {
+    aiRefreshConnectionsButton.disabled = true;
+    aiConnectionsList.textContent = "正在載入連線資料……";
+    try {
+      const result = await callAiConnectionApi("list_ai_connections");
+      renderAiConnections(result.result && result.result.connections);
+      setAiConnectionStatus("已載入 " + ((result.result && result.result.count) || 0) + " 條連線。", "success");
+    } catch (error) {
+      aiConnectionsList.textContent = "無法載入連線資料：" + error.message;
+      setAiConnectionStatus("連線清單讀取失敗。", "error");
+    } finally {
+      aiRefreshConnectionsButton.disabled = false;
+    }
+  }
+
+  // 撤銷前要求使用者確認，避免誤操作。
+  async function revokeAiConnection(connectionId) {
+    if (!window.confirm("確定要撤銷這條 AI 連線嗎？撤銷後，該 Token 將無法再通過驗證。")) {
+      return;
+    }
+    setAiConnectionStatus("正在撤銷連線……", "info");
+    try {
+      await callAiConnectionApi("revoke_ai_connection", { connectionId: connectionId });
+      setAiConnectionStatus("連線已撤銷。", "success");
+      await loadAiConnections();
+    } catch (error) {
+      setAiConnectionStatus("撤銷失敗：" + error.message, "error");
+    }
+  }
+
+  // Gateway 尚未部署前不允許輪替，避免產生目前無法交付給 Connector 的 Token。
+  async function rotateAiConnection(connectionId, provider) {
+    const config = window.AI_SECRETARY_CONFIG || {};
+    if (config.gatewayEnabled !== true) {
+      setAiConnectionStatus("Gateway 尚未部署，目前暫停 Token 輪替。", "error");
+      return;
+    }
+    if (!window.confirm("確定要輪替這條連線的 Token 嗎？舊 Token 會立即撤銷。")) {
+      return;
+    }
+
+    setAiConnectionStatus("正在產生新 Token 並執行輪替……", "info");
+    aiRotatedTokenWrap.hidden = true;
+    aiRotatedTokenOutput.value = "";
+    try {
+      const newToken = createSecureCredential("koto_ai_v1_");
+      const result = await callAiConnectionApi("rotate_ai_connection", {
+        connectionId: connectionId,
+        newConnectionToken: newToken
+      });
+      aiRotatedTokenOutput.value = newToken;
+      aiRotatedTokenWrap.hidden = false;
+      setAiConnectionStatus(
+        provider + " 連線已輪替。新 Token 僅顯示一次，請立即安全保存。",
+        "success"
+      );
+      await loadAiConnections();
+    } catch (error) {
+      setAiConnectionStatus("Token 輪替結果未能確認：" + error.message, "error");
+    }
+  }
+
+  // 複製憑證只在使用者明確操作時執行，不寫入瀏覽器儲存空間。
+  async function copyAiCredential(value, label) {
+    if (!value) {
+      setAiConnectionStatus("目前沒有可複製的" + label + "。", "error");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      setAiConnectionStatus(label + "已複製。請避免將內容貼入公開位置。", "success");
+    } catch (error) {
+      setAiConnectionStatus("瀏覽器拒絕剪貼簿存取，請手動選取文字複製。", "error");
+    }
+  }
+
   // 初始化 Google Identity Services。
   function initializeGoogleSignIn() {
     const config = window.AI_SECRETARY_CONFIG;
@@ -389,6 +655,16 @@
 
   // 手動觸發 M001 首次身份綁定。
   bindingButton.addEventListener("click", runM001Binding);
+
+  // 手動觸發 AI Connection 配對碼與連線管理。
+  aiCreateCodeButton.addEventListener("click", createAiSetupCode);
+  aiRefreshConnectionsButton.addEventListener("click", loadAiConnections);
+  aiCopySetupCodeButton.addEventListener("click", function () {
+    copyAiCredential(aiSetupCodeOutput.value, "配對碼");
+  });
+  aiCopyRotatedTokenButton.addEventListener("click", function () {
+    copyAiCredential(aiRotatedTokenOutput.value, "新 Token");
+  });
 
   // 手動觸發 M001 CRM 只讀驗收。
   crmSmokeButton.addEventListener("click", runM001CrmSmokeTest);

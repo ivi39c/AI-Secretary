@@ -7,5 +7,8 @@ window.AI_SECRETARY_CONFIG = Object.freeze({
   apiUrl: "https://script.google.com/macros/s/AKfycbwuNJhXrEGawST2Io7zIMLudkwkTrqDwvC3EuYWCmRaGipSDvrE7f_yhxUZ922G7jiwog/exec",
 
   // CRM 讀寫仍關閉；手動 auth_test 僅用於驗證身份，不讀取名單。
-  apiEnabled: false
+  apiEnabled: false,
+
+  // Gateway 尚未部署前維持 false，前端不提供 Token 輪替操作。
+  gatewayEnabled: false
 });
