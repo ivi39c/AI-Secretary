@@ -57,3 +57,6 @@ jobs:
 
           # 未綁定申請必須在 authenticate(body) 之前分流。
           node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf(\"if (action === 'submit_member_identity_request')\");const b=s.indexOf('var principal = authenticate(body)',a);if(a<0||b<0||a>b)process.exit(1);"
+
+          # Staging 不得暴露 CRM HTTP route：白名單、POST handler 與公開 health actions 都不得掛接 listPeople。
+          node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf('var allowedActions = [');const b=s.indexOf('];',a);const post=s.slice(s.indexOf('function doPost(e)'),s.indexOf('function doGet(e)'));const get=s.slice(s.indexOf('function doGet(e)'),s.indexOf('const TEST_PAGE_HTML'));if(a<0||b<0||s.slice(a,b).includes('listPeople')||/action\\s*===\\s*['\\\"]listPeople['\\\"]/.test(post)||get.includes('listPeople'))process.exit(1);"
