@@ -53,7 +53,7 @@ jobs:
 
           # 防止 action 白名單重複，也確認 health endpoint 公開完整 action 清單。
           test "$(sed -n '/var allowedActions = \[/,/\];/p' /tmp/ai-secretary-v4-4-staging.js | grep -c "'list_bindable_members'")" -eq 1
-          grep -A20 "version: 'v4.4-staging'" /tmp/ai-secretary-v4-4-staging.js | grep -q "'review_identity_request'"
+          grep -A20 "version: 'v4.4.1-staging'" /tmp/ai-secretary-v4-4-staging.js | grep -q "'review_identity_request'"
 
           # 未綁定申請必須在 authenticate(body) 之前分流。
           node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/ai-secretary-v4-4-staging.js','utf8');const a=s.indexOf(\"if (action === 'submit_member_identity_request')\");const b=s.indexOf('var principal = authenticate(body, authDiagnostic)',a);if(a<0||b<0||a>b)process.exit(1);"
