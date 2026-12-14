@@ -2549,7 +2549,7 @@ function doPost(e) {
     // 先確認 action 白名單，再進行昂貴的 Token 驗證。
     var allowedActions = [
       'auth_test', 'bind_google_identity',
-      'create_ai_binding_code', 'redeem_ai_binding_code',
+      'create_ai_binding_code',
       'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection',
       'list_bindable_members', 'create_member_binding_code',
       'submit_member_identity_request', 'list_pending_identity_requests',
@@ -2573,12 +2573,6 @@ function doPost(e) {
     if (action === 'submit_member_identity_request') {
       var identityRequest = submitMemberIdentityRequest_(body);
       return jsonOutput_({ ok: true, request: identityRequest });
-    }
-
-    // Gateway redemption 僅接受 server-to-server shared secret，不接受瀏覽器身份欄位。
-    if (action === 'redeem_ai_binding_code') {
-      var redemption = redeemAiBindingCode_(body);
-      return jsonOutput_({ ok: true, connection: redemption });
     }
 
     // 其他管理動作必須以已綁定 Google 身份驗證。
@@ -2667,7 +2661,7 @@ function doGet(e) {
     version: 'v4.4-staging',
     actions: [
       'auth_test', 'bind_google_identity',
-      'create_ai_binding_code', 'redeem_ai_binding_code',
+      'create_ai_binding_code',
       'list_ai_connections', 'revoke_ai_connection', 'rotate_ai_connection',
       'list_bindable_members', 'create_member_binding_code',
       'submit_member_identity_request', 'list_pending_identity_requests',
