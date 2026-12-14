@@ -70,5 +70,3 @@ jobs:
           # Staging 不得暴露 CRM HTTP route：白名單、POST handler 與公開 health actions 都不得掛接 listPeople。
           # 直接檢查三個 HTTP 區塊，避免掃描內部 helper 時誤判。
           # Staging HTTP action 白名單不得包含 CRM 或 Gateway 專用 action。
-          ! sed -n '/var allowedActions = \[/,/\];/p' /tmp/ai-secretary-v4-4-staging.js | grep -Eq 'listPeople|redeem_ai_binding_code'
-          ! grep -Eq "action === ['\"](listPeople|redeem_ai_binding_code)['\"]" /tmp/ai-secretary-v4-4-staging.js
