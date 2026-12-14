@@ -56,6 +56,8 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 - Placeholder 更新改為單列 read-modify-write，降低多次欄位寫入造成的部分成功風險。
 - 稽核事件依 Request_ID、Action、Actor、Target 去重。
 - 成員提出申請時，必須同時具備 email_verified 與非空 verified email。
+- Google sub 唯一性檢查會限定 GOOGLE provider，並拒絕正式身份表中同一 Google sub 的重複列。
+- 若前一次核准已將身份寫入正式表，但申請狀態尚未收斂，管理員只能重試 APPROVE 完成核准，不允許改判 REJECT 造成 ACTIVE identity 與 REJECTED request 不一致。
 
 這些屬於靜態程式碼層級的防護設計，仍需在 Apps Script 真實環境測試 Spreadsheet 寫入失敗、重試及併發情境。
 
