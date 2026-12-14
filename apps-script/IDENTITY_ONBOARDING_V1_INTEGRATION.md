@@ -70,7 +70,18 @@ if (action === 'review_identity_request') {
 }
 ```
 
-## 5. 預期流程
+## 5. GitHub Pages Team Portal 前端現況
+
+目前 `index.html` 與 `app.js` 已加入候選介面與 API 呼叫：
+- 未綁定 Google 帳號可輸入一次性邀請碼，呼叫 `submit_member_identity_request`。
+- 已驗證 ADMIN 可讀取可邀請成員、建立邀請碼、查看待審核申請、核准或拒絕。
+- 所有敏感憑證只保留在頁面記憶體或使用者主動複製，不寫入 Local Storage / Session Storage / Cookie。
+- API 回傳資料以 DOM `textContent` 呈現，避免插入不可信 HTML。
+- 舊版 M001 綁定面板不再作為一般登入者的入口。
+
+**重要：**前端已接上預定 action 名稱，但 Apps Script v4.3 的 `doPost` action allowlist 與 routing 尚未整合這些 action。因此目前公開頁面不能完成新成員身份申請。必須完成後端整合、獨立測試部署與驗收後才能啟用。
+
+## 6. 預期流程
 
 1. ADMIN 登入 GitHub Pages，呼叫 `list_bindable_members`。
 2. ADMIN 選擇既有 ACTIVE Member_ID，呼叫 `create_member_binding_code`。
@@ -81,7 +92,7 @@ if (action === 'review_identity_request') {
 7. APPROVE 必須送出 `confirmedOutOfBand: true` 與非空 `reviewNote`，作為管理員明確確認與稽核紀錄。
 8. 成功核准後，成員重新登入並執行 `auth_test`。
 
-## 6. API payload 範例
+## 7. API payload 範例
 
 ### 建立邀請
 
@@ -118,7 +129,7 @@ if (action === 'review_identity_request') {
 
 以上 payload 僅為 API contract 範例。實際前端不得把 Token 寫入 Local Storage、Session Storage、Cookie、URL 或日誌。
 
-## 7. 必要測試
+## 8. 必要測試
 
 ### 權限與成員範圍
 - 未登入或未綁定身份呼叫 ADMIN actions：拒絕。
@@ -150,7 +161,7 @@ if (action === 'review_identity_request') {
 - M002、M003 各自登入、綁定、auth_test。
 - 驗證 M002 無法讀取 M003 CRM，M003 無法讀取 M002 CRM。
 
-## 8. 部署界線
+## 9. 部署界線
 
 - 先在獨立測試版本整合並執行上述測試。
 - 不直接覆蓋目前線上 v4.3。
