@@ -398,8 +398,8 @@
       binary += String.fromCharCode(byte);
     });
     const base64Url = btoa(binary)
-      .replace(/\\+/g, "-")
-      .replace(/\\//g, "_")
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
       .replace(/=+$/g, "");
     return prefix + base64Url;
   }
