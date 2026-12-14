@@ -34,6 +34,7 @@ jobs:
 
       - name: Check Apps Script JavaScript syntax
         run: |
+          set -x
           # Apps Script 與前端皆使用 JavaScript；分別檢查語法。
           cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding-patch.js
           cp apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs /tmp/ai-secretary-v4-4-staging.js
