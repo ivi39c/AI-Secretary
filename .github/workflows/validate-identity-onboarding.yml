@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - "apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs"
       - "index.html"
       - "app.js"
       - ".github/workflows/validate-identity-onboarding.yml"
@@ -12,6 +13,9 @@ on:
       - "feat/team-portal-onboarding"
     paths:
       - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - "apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs"
+      - "index.html"
+      - "app.js"
       - ".github/workflows/validate-identity-onboarding.yml"
 
 jobs:
@@ -29,7 +33,18 @@ jobs:
       - name: Check Apps Script JavaScript syntax
         run: |
           # Apps Script 與前端皆使用 JavaScript；分別檢查語法。
-          cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding.js
+          cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding-patch.js
+          cp apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs /tmp/ai-secretary-v4-4-staging.js
           cp app.js /tmp/team-portal-app.js
-          node --check /tmp/identity-onboarding.js
+
+          # 驗證候選模組、完整整合版後端與 Team Portal 前端的 JavaScript 語法。
+          node --check /tmp/identity-onboarding-patch.js
+          node --check /tmp/ai-secretary-v4-4-staging.js
           node --check /tmp/team-portal-app.js
+
+          # 確認整合版只有一組正式 Web App 入口，且五個 onboarding action 均已列入白名單。
+          test "$(grep -c '^function doPost(e)' /tmp/ai-secretary-v4-4-staging.js)" -eq 1
+          test "$(grep -c '^function doGet(e)' /tmp/ai-secretary-v4-4-staging.js)" -eq 1
+          for action in list_bindable_members create_member_binding_code submit_member_identity_request list_pending_identity_requests review_identity_request; do
+            grep -q "'$action'" /tmp/ai-secretary-v4-4-staging.js
+          done
