@@ -94,3 +94,27 @@ button { font: inherit; }
 /* M001 CRM 只讀驗收區 */
 #crm-smoke-panel[hidden] { display: none; }
 #crm-smoke-button:disabled { cursor: not-allowed; opacity: .55; }
+
+
+/* AI Connection 管理介面 */
+.credential-reveal[hidden] { display: none; }
+.credential-reveal { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #f8faf7; }
+.credential-value { resize: vertical; min-height: 72px; line-height: 1.6; overflow-wrap: anywhere; }
+.secondary-button, .danger-button {
+  margin-top: 10px; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 8px; background: #fff; color: var(--ink);
+  cursor: pointer; font: inherit; font-size: 11px; font-weight: 650;
+}
+.secondary-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.secondary-button:disabled { cursor: not-allowed; opacity: .5; }
+.danger-button { border-color: #ead8d5; color: #a64c43; }
+.danger-button:hover { background: #fff8f7; }
+.connection-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.connection-list-heading h4 { margin: 0; font-size: 13px; font-weight: 650; }
+.connection-list { display: grid; gap: 9px; margin-top: 10px; }
+.connection-item { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.connection-details { display: grid; gap: 5px; min-width: 0; }
+.connection-details strong { overflow-wrap: anywhere; font-size: 11px; }
+.connection-details span { color: var(--muted); font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.connection-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.connection-actions button { margin-top: 0; }
