@@ -46,7 +46,7 @@ Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現
 
 ## 3A. CRM API 關閉界線
 
-v4.4 Staging 的 HTTP API 僅提供身份驗證、身份 onboarding 與 AI Connection 管理相關 actions。`listPeople` 已從 POST action allowlist、POST handler 與 GET health actions 移除；`doGet` 不再提供 Apps Script 內嵌測試頁。`listPeople_` 等 CRM 內部 helper 可保留供權限邏輯測試，但不會由 HTTP action 呼叫。
+v4.4 Staging 的 HTTP API 僅提供身份驗證、身份 onboarding 與 AI Connection 管理相關 actions。`listPeople` 與 `redeem_ai_binding_code` 已從 POST action allowlist、POST handler 與 GET health actions 移除；`doGet` 不再提供 Apps Script 內嵌測試頁。`listPeople_` 等 CRM 內部 helper 可保留供權限邏輯測試，但不會由 HTTP action 呼叫。
 
 目前不可將此狀態解讀為完整 CRM 功能已通過安全驗證。部署後仍須以實際 HTTP 請求確認未知 CRM actions 一律被拒絕，並確認 GitHub Pages 前端旗標維持關閉。
 
@@ -159,7 +159,7 @@ v4.4 Staging 的 HTTP API 僅提供身份驗證、身份 onboarding 與 AI Conne
 
 - 先在獨立測試版本整合並執行上述測試。
 - 不直接覆蓋目前線上 v4.3。
-- 不修改前端 `apiEnabled=false`、`identityOnboardingEnabled=false`；Staging 不提供 CRM HTTP route。
+- 不修改前端 `apiEnabled=false`、`identityOnboardingEnabled=false`；Staging 不提供 CRM HTTP route，也不提供 Gateway redemption route。
 - 不建立或設定 Gateway shared secret；`redeem_ai_binding_code` 未經 Gateway 與 secret 安全驗收前不得啟用。
 - 身份綁定成功不代表 AI Connector 或 CRM API 已啟用。
 - 必須在真實 Apps Script 環境完成測試後，才能考慮部署新版本。
