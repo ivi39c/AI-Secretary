@@ -33,5 +33,5 @@ jobs:
           grep -q 'create_member_binding_code' staging-team-portal/app.js
           grep -q 'apiEnabled: false' staging-team-portal/config.js
           grep -q 'gatewayEnabled: false' staging-team-portal/config.js
-          ! grep -Eq 'localStorage\\.(setItem|getItem|removeItem)|sessionStorage\\.(setItem|getItem|removeItem)|document\\.cookie[[:space:]]*=' staging-team-portal/app.js
+          ! grep -Eq 'localStorage\.(setItem|getItem|removeItem)|sessionStorage\.(setItem|getItem|removeItem)|document\.cookie[[:space:]]*=' staging-team-portal/app.js
           ! grep -Eq 'redeem_ai_binding_code|listPeople' staging-team-portal/app.js
