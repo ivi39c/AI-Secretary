@@ -2659,9 +2659,9 @@ function doPost(e) {
  * @return {HtmlOutput|TextOutput}
  */
 function doGet(e) {
-  var page = e && e.parameter ? String(e.parameter.page || '') : '';
+  // Staging 僅提供 JSON health response；登入與測試入口統一使用 GitHub Pages。
 
-  // Staging 僅提供 JSON health response；登入與測試入口統一使用 GitHub Pages。\n\n  return jsonOutput_({
+  return jsonOutput_({
     ok: true,
     service: 'AI Secretary Backend PoC B',
     version: 'v4.4-staging',
