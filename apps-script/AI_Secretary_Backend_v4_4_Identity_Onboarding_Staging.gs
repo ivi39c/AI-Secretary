@@ -170,80 +170,92 @@ function runAuthDiagnosticStep_(diagnostic, stage, callback) {
  * @param {string} idToken Google Identity Services 回傳的 credential
  * @return {Object} 經驗證的 Token 摘要
  */
-function verifyProviderToken(idToken) {
+function verifyProviderToken(idToken, diagnostic) {
+  // 第一階段：確認 Token。
+  if (diagnostic) diagnostic.stage = 'token_input';
   if (typeof idToken !== 'string' || !idToken.trim()) {
     throw new Error('401: Missing ID token');
   }
 
-  var clientId = getRequiredConfig_('GOOGLE_OAUTH_CLIENT_ID');
-  var url = 'https://oauth2.googleapis.com/tokeninfo?id_token=' +
-    encodeURIComponent(idToken.trim());
-
-  var response;
-
+  // 第二階段：讀取 OAuth Client ID。
+  var clientId;
   try {
+    if (diagnostic) diagnostic.stage = 'config_read';
+    clientId = getRequiredConfig_('GOOGLE_OAUTH_CLIENT_ID');
+  } catch (err) {
+    // 僅記錄固定錯誤代碼，不回傳設定值或原始錯誤訊息。
+    if (diagnostic) {
+      var configErrorMessage = String(err && err.message ? err.message : err);
+      diagnostic.stage = 'config_read_failed';
+      diagnostic.errorCode =
+        configErrorMessage.indexOf('500: Missing required config:') === 0
+          ? 'MISSING_CONFIG'
+          : 'CONFIG_READ_RUNTIME_ERROR';
+    }
+    throw new Error('500: OAuth client configuration read failed');
+  }
+
+  // 第三階段：呼叫 Google Tokeninfo。
+  var response;
+  try {
+    if (diagnostic) diagnostic.stage = 'google_fetch';
+    var url = 'https://oauth2.googleapis.com/tokeninfo?id_token=' +
+      encodeURIComponent(idToken.trim());
     response = UrlFetchApp.fetch(url, {
       method: 'get',
       muteHttpExceptions: true
     });
   } catch (err) {
-    Logger.log('Google tokeninfo request failed; error details withheld.');
-    throw new Error('503: Identity verification service unavailable');
+    throw new Error('503: Google tokeninfo request failed');
   }
 
+  // 第四階段：檢查 HTTP 回應。
+  if (diagnostic) diagnostic.stage = 'http_response';
   if (response.getResponseCode() !== 200) {
     throw new Error('401: Token verification failed');
   }
 
+  // 第五階段：解析 Google 回應。
   var info;
-
   try {
+    if (diagnostic) diagnostic.stage = 'json_parse';
     info = JSON.parse(response.getContentText());
   } catch (err) {
     throw new Error('401: Invalid token verification response');
   }
 
-  // 嚴格驗證簽發者。
+  // 第六階段：驗證 Token Claims。
+  if (diagnostic) diagnostic.stage = 'claims_validation';
   if (
     info.iss !== 'https://accounts.google.com' &&
     info.iss !== 'accounts.google.com'
   ) {
     throw new Error('401: Invalid token issuer');
   }
-
-  // 只接受本系統設定的 OAuth Client ID。
   if (String(info.aud || '') !== clientId) {
     throw new Error('401: Invalid token audience');
   }
 
-  // exp 必須存在、可轉為有效數字，且尚未到期。
   var expiration = Number(info.exp);
   var now = Math.floor(Date.now() / 1000);
-
   if (!info.exp || !isFinite(expiration) || expiration <= now) {
     throw new Error('401: Token is expired or has no valid expiration');
   }
 
-  // sub 是 Google 帳號穩定識別碼，必須存在。
   var subject = String(info.sub || '').trim();
+  if (!subject) throw new Error('401: Missing token subject');
 
-  if (!subject) {
-    throw new Error('401: Missing token subject');
-  }
-
-  // 若 iat 存在，拒絕明顯來自未來的簽發時間。
   if (info.iat) {
     var issuedAt = Number(info.iat);
-
     if (!isFinite(issuedAt) || issuedAt > now + 60) {
       throw new Error('401: Invalid token issue time');
     }
   }
 
+  if (diagnostic) diagnostic.stage = 'token_verified';
   return {
     sub: subject,
     email: String(info.email || '').trim().toLowerCase(),
-    // Google tokeninfo 可能回傳 boolean 或字串，統一轉成布林值。
     emailVerified: info.email_verified === true ||
       String(info.email_verified || '').toLowerCase() === 'true',
     aud: String(info.aud || ''),
@@ -252,7 +264,6 @@ function verifyProviderToken(idToken) {
     iat: Number(info.iat || 0)
   };
 }
-
 
 // ============================================================
 // 03. Google 身份綁定與成員資料
@@ -748,7 +759,7 @@ function authenticate(body, diagnostic) {
     diagnostic,
     'google_token_verification',
     function() {
-      return verifyProviderToken(idToken);
+      return verifyProviderToken(idToken, diagnostic);
     }
   );
 
@@ -2755,9 +2766,13 @@ function doPost(e) {
       error: safeMessage
     };
 
-    // 僅回傳隨機診斷 ID，讓管理員能找到對應日誌。
+    // 僅回傳診斷 ID、階段及固定錯誤代碼，不暴露 Token 或設定值。
     if (authDiagnostic) {
       response.diagnosticId = authDiagnostic.id;
+      response.diagnosticStage = authDiagnostic.stage;
+      if (authDiagnostic.errorCode) {
+        response.diagnosticErrorCode = authDiagnostic.errorCode;
+      }
     }
 
     return jsonOutput_(response);
@@ -2777,7 +2792,7 @@ function doGet(e) {
   return jsonOutput_({
     ok: true,
     service: 'AI Secretary Backend PoC B',
-    version: 'v4.4.1-staging',
+    version: 'v4.4.2-staging',
     actions: [
       'auth_test', 'bind_google_identity',
       'create_ai_binding_code',
@@ -3259,4 +3274,32 @@ function runAccessRulesTest() {
  */
 function runPermissionPolicyAudit() {
   return runPermissionPolicyAudit_();
+}
+
+
+/**
+ * 安全檢查 OAuth 設定是否能從目前 Script Properties 讀取。
+ * 不輸出 Client ID、Token 或其他敏感資料。
+ */
+function testOAuthConfigAccess() {
+  var result;
+  try {
+    var properties = PropertiesService.getScriptProperties();
+    var clientId = String(properties.getProperty('GOOGLE_OAUTH_CLIENT_ID') || '').trim();
+    var spreadsheetId = String(properties.getProperty('SYSTEM_SPREADSHEET_ID') || '').trim();
+    result = {
+      ok: true,
+      oauthClientIdExists: Boolean(clientId),
+      spreadsheetIdExists: Boolean(spreadsheetId),
+      oauthClientIdLength: clientId.length
+    };
+  } catch (err) {
+    result = {
+      ok: false,
+      errorType: String(err && err.name ? err.name : 'UnknownError')
+    };
+  }
+  // 只輸出安全摘要，不輸出設定值或憑證。
+  console.log('OAUTH_CONFIG_ACCESS ' + JSON.stringify(result));
+  return result;
 }
