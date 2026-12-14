@@ -81,6 +81,17 @@ if (action === 'review_identity_request') {
 
 **重要：**前端已接上預定 action 名稱，但 Apps Script v4.3 的 `doPost` action allowlist 與 routing 尚未整合這些 action。因此目前公開頁面不能完成新成員身份申請。必須完成後端整合、獨立測試部署與驗收後才能啟用。
 
+### 後端資料一致性補強
+
+最近一次 code review 已補上以下保護：
+- 同一 Member_ID 可經 ADMIN 核准綁定多個 Google sub；管理員成員清單會顯示目前已核准的 Google 帳號數。
+- 核准流程若遇到同一 Member_ID、同一 Google sub 已寫入但 Status 尚未更新的部分成功狀態，可在重試時補齊 ACTIVE。
+- Placeholder 更新改為單列 read-modify-write，降低多次欄位寫入造成的部分成功風險。
+- 稽核事件依 Request_ID、Action、Actor、Target 去重。
+- 成員提出申請時，必須同時具備 email_verified 與非空 verified email。
+
+這些屬於靜態程式碼層級的防護設計，仍需在 Apps Script 真實環境測試 Spreadsheet 寫入失敗、重試及併發情境。
+
 ## 6. 預期流程
 
 1. ADMIN 登入 GitHub Pages，呼叫 `list_bindable_members`。
