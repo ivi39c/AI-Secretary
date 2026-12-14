@@ -145,12 +145,37 @@ function listBindableMembers_(principal) {
     }
   }
 
+  // 排除已有未過期邀請或待審核申請的成員，避免管理頁反覆顯示不可再次邀請的對象。
+  var onboardingSheet = getIdentityOnboardingSheet_();
+  var onboardingColumns = getIdentityOnboardingColumnMap_(onboardingSheet);
+  var onboardingRows = onboardingSheet.getDataRange().getValues();
+  var unavailableMembers = {};
+  var now = Date.now();
+
+  for (var or = 1; or < onboardingRows.length; or++) {
+    var onboardingMember = String(
+      onboardingRows[or][onboardingColumns.Member_ID] || ''
+    ).trim();
+    var onboardingStatus = String(
+      onboardingRows[or][onboardingColumns.Status] || ''
+    ).trim().toUpperCase();
+    var onboardingExpiry = new Date(
+      onboardingRows[or][onboardingColumns.Expires_At]
+    ).getTime();
+
+    if (onboardingStatus === 'PENDING' ||
+        (onboardingStatus === 'INVITED' && onboardingExpiry > now)) {
+      unavailableMembers[onboardingMember] = true;
+    }
+  }
+
   var members = [];
   for (var r = 1; r < userRows.length; r++) {
     var id = String(userRows[r][iMember] || '').trim();
     var status = String(userRows[r][iStatus] || '').trim().toUpperCase();
 
-    if (id && status === 'ACTIVE' && !hasActiveGoogleIdentity[id]) {
+    if (id && status === 'ACTIVE' &&
+        !hasActiveGoogleIdentity[id] && !unavailableMembers[id]) {
       members.push({
         memberId: id,
         name: String(userRows[r][iName] || '').trim(),
