@@ -66,6 +66,7 @@ function getApplicationErrorCode_(err) {
   if (message.indexOf('401:') === 0) return 401;
   if (message.indexOf('403:') === 0) return 403;
   if (message.indexOf('404:') === 0) return 404;
+  if (message.indexOf('409:') === 0) return 409;
   if (message.indexOf('429:') === 0) return 429;
   if (message.indexOf('503:') === 0) return 503;
 
