@@ -74,6 +74,50 @@
           <p class="backend-test-note">此測試只呼叫 listPeople，限定 ownerId=M001、limit=10、offset=0，不會修改 CRM。</p>
         </section>
 
+        <section id="identity-claim-panel" class="binding-panel" hidden aria-labelledby="identity-claim-title">
+          <div class="binding-heading">
+            <p class="eyebrow">TEAM IDENTITY ONBOARDING</p>
+            <h3 id="identity-claim-title">加入團隊工作空間</h3>
+            <p>請先使用自己的 Google 帳號登入，再輸入管理員提供的一次性邀請碼。送出後會進入管理員審核，核准前不會開放 CRM。</p>
+          </div>
+          <label class="binding-label" for="identity-invite-code">團隊邀請碼</label>
+          <input id="identity-invite-code" class="binding-input" type="password" inputmode="text"
+            autocomplete="one-time-code" spellcheck="false" autocapitalize="characters"
+            placeholder="輸入管理員提供的邀請碼">
+          <button id="identity-submit-button" class="primary-button" type="button">提交身份綁定申請</button>
+          <p id="identity-claim-status" class="backend-test-status" role="status" aria-live="polite">登入後輸入邀請碼即可提出申請。</p>
+          <pre id="identity-claim-output" class="backend-test-output" aria-live="polite"></pre>
+          <p class="backend-test-note">邀請碼僅供一次性提出申請。管理員核准前，這個 Google 帳號不會取得成員 CRM 權限。</p>
+        </section>
+
+        <section id="identity-admin-panel" class="backend-test-panel" hidden aria-labelledby="identity-admin-title">
+          <div class="backend-test-heading">
+            <p class="eyebrow">ADMIN · TEAM IDENTITY MANAGEMENT</p>
+            <h3 id="identity-admin-title">團隊身份管理</h3>
+            <p>選擇既有 ACTIVE 成員建立一次性邀請，並審核成員提交的身份申請。</p>
+          </div>
+          <label class="binding-label" for="identity-member-select">邀請成員</label>
+          <select id="identity-member-select" class="binding-input">
+            <option value="">正在載入可邀請成員…</option>
+          </select>
+          <button id="identity-create-invite-button" class="primary-button" type="button">建立一次性邀請碼</button>
+          <div id="identity-invite-wrap" class="credential-reveal" hidden>
+            <label class="binding-label" for="identity-invite-output">一次性邀請碼，僅顯示本次</label>
+            <textarea id="identity-invite-output" class="binding-input credential-value" rows="3" readonly spellcheck="false"></textarea>
+            <button id="identity-copy-invite-button" class="secondary-button" type="button">複製邀請碼</button>
+            <p class="backend-test-note">請私下提供給指定成員。邀請碼 10 分鐘有效，請勿貼到公開頻道。</p>
+          </div>
+          <div class="connection-list-heading">
+            <h4>待審核申請</h4>
+            <button id="identity-refresh-requests-button" class="text-button" type="button">重新整理</button>
+          </div>
+          <div id="identity-pending-list" class="connection-list" aria-live="polite">
+            <p class="backend-test-note">尚未載入申請資料。</p>
+          </div>
+          <p class="backend-test-note">核准前，請透過團隊既有可信管道確認 Google 帳號持有人。核准操作會留下管理員與時間紀錄。</p>
+          <p id="identity-admin-status" class="backend-test-status" role="status" aria-live="polite"></p>
+        </section>
+
         <section id="binding-panel" class="binding-panel" hidden aria-labelledby="binding-title">
           <div class="binding-heading">
             <p class="eyebrow">FIRST-TIME IDENTITY BINDING</p>
