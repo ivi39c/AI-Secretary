@@ -28,10 +28,16 @@
 
 ## 3. Staging 專案設定
 
-Staging 專案需設定與正式 v4.3 相同的必要 Script Properties，至少包含：
-- `SYSTEM_SPREADSHEET_ID`
-- `GOOGLE_OAUTH_CLIENT_ID`
-- v4.3 原有其餘必要設定
+**重要：Staging 不可直接連接正式系統管理中心試算表。** onboarding 會新增申請紀錄，核准時也會寫入 `UserIdentities_身份表`。若沿用正式 Spreadsheet，測試資料可能污染正式身份資料。
+
+設定順序：
+1. 在 Google Drive 將「AI Secretary System｜系統管理中心」建立一份獨立副本，作為 Staging 試算表。
+2. 確認副本包含 `Users_成員總表`、`UserIdentities_身份表`、`Logs_稽核日誌`、`Permissions_權限表` 等必要工作表。
+3. 在新 Apps Script 專案的 Script Properties 手動設定 `SYSTEM_SPREADSHEET_ID`，值必須是 Staging 副本 ID。
+4. 執行 `setupStagingProperties_()`，只設定 `GOOGLE_OAUTH_CLIENT_ID`。此函式不會寫入正式 Spreadsheet ID，也不會建立 Gateway secret。
+5. 確認 `SYSTEM_SPREADSHEET_ID` 指向副本後，才開始部署與測試。
+
+候選程式的初始化函式刻意不再硬編碼正式 Spreadsheet ID。若尚未設定 `SYSTEM_SPREADSHEET_ID`，API 會 fail closed。
 
 不要在 GitHub Pages 的 `config.js` 放入任何 Script Properties、Gateway shared secret 或 Token。
 
