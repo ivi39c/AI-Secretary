@@ -10,5 +10,8 @@ window.AI_SECRETARY_CONFIG = Object.freeze({
   apiEnabled: false,
 
   // Gateway 尚未部署前維持 false，前端不提供 Token 輪替操作。
-  gatewayEnabled: false
+  gatewayEnabled: false,
+
+  // 身份 onboarding API 尚未部署到獨立 Staging，預設關閉，避免誤打正式 v4.3。
+  identityOnboardingEnabled: false
 });
