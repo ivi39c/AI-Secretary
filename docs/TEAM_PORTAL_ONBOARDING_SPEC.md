@@ -29,12 +29,14 @@ GitHub Pages 可公開瀏覽產品介紹、操作步驟與支援工具說明。�
 - 後端以 Google ID Token 驗證 `iss`、`aud`、`exp`、`sub`、`email_verified`。
 - Google `sub` 是 Login Identity 的穩定識別；Email 僅作核准比對與稽核資訊。
 - 成員不得自行輸入 Member_ID、Role 或 Team_ID。
-- 管理員先選取已存在且 ACTIVE 的 Member_ID，後端依預先核准資料建立一次性邀請。
-- 成員提交邀請碼後，後端從邀請紀錄決定 Member_ID，核對核准 Email，並確認該 Google `sub` 未綁定其他 Member_ID。
+- 管理員先選取已存在且 ACTIVE 的 Member_ID，建立一次性邀請。
+- 成員以自己的 Google 帳號登入並提交邀請碼。後端從邀請紀錄決定 Member_ID，驗證 Google ID Token，確認 Google `sub` 未綁定其他 Member_ID，並建立 PENDING onboarding request。
+- 因目前系統資料沒有 M002/M003 的預先核准 Email，邀請碼不能直接授予 ACTIVE 身份。管理員必須透過團隊既有可信管道確認帳號持有人，再明確核准 PENDING request。
+- 管理員核准後，後端才將 Google `sub` 寫入正式身份表並啟用身份。
 - 邀請碼效期 10 分鐘、只能使用一次，後端只儲存雜湊；關鍵檢查與消耗必須在 ScriptLock 內完成。
 - 保留 M001 現有身份紀錄，不可覆蓋或重置。
 
-**待確認的資料前置條件：**目前已知的身份表欄位與既有資料，尚未證實具備 M002/M003 的預先核准 Email。實作前必須檢查實際 Google Sheet schema 與資料來源。不得猜測成員 Email，也不得把 Email 當成主要身份鍵。
+**資料稽核結果（2026-12-14）：**`Users_成員總表` 沒有核准 Email 欄位；`UserIdentities_身份表` 目前只有 Identity_ID、Member_ID、Provider、Provider_Subject、Status、Note，M002/M003 的身份列均為 PENDING 且尚無 Google subject。故採「成員提出申請、管理員明確核准」兩階段流程，不猜測或自動補入成員 Email。詳細紀錄見 `docs/IDENTITY_ONBOARDING_DATA_AUDIT.md`。
 
 ### 2.3 Provider 選擇與指令生成
 
@@ -96,16 +98,18 @@ Provider 名稱只代表使用者的選擇，不代表 Connector 已完成。每
 - `create_member_binding_code`
   - ADMIN only。
   - 請求只包含後端允許的既有 Member_ID 與一次性 challenge；不得接受前端提供的 Role、Team_ID 或任意核准 Email。
-  - 後端重新讀取 member row 與預先核准 Email。
-  - 建立 10 分鐘有效、一次性、僅存 hash 的邀請紀錄。
+  - 後端重新讀取 member row，確認 ACTIVE，建立 10 分鐘有效、一次性、僅存 hash 的邀請紀錄。
+  - 不接受前端傳入核准 Email；目前沒有 M002/M003 allowlist，因此邀請碼只用來提出 PENDING 申請。
 
 ### 成員完成綁定
 
 - `bind_google_identity`
   - 接受 Google ID Token 與一次性邀請碼。
   - Member_ID 從邀請紀錄取得，不接受請求方指定。
-  - 核對核准 Email、Google `sub` 唯一性、邀請有效期與使用狀態。
-  - 在 ScriptLock 內完成 consume 與 identity write，拒絕 replay/race。
+  - 核對 Google `sub` 唯一性、邀請有效期與使用狀態。
+  - 在 ScriptLock 內消耗邀請並建立 PENDING onboarding request，不立即啟用身份。
+  - 新增 ADMIN-only `list_pending_identity_requests` 與 `review_identity_request`；管理員核准前須透過可信管道確認帳號持有人。
+  - 管理員核准時再次檢查 member ACTIVE、sub 唯一性與申請狀態，才寫入正式 UserIdentities。
   - 保留既有 M001 identity，不允許覆蓋。
 
 ### AI Connection
