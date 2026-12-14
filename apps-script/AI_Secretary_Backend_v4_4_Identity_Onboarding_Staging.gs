@@ -94,6 +94,69 @@ function getSafeErrorMessage_(err) {
 }
 
 
+/**
+ * 將診斷錯誤訊息中的憑證與識別資訊遮蔽。
+ * 只供伺服器內部診斷日誌使用，絕不回傳原始錯誤內容給前端。
+ *
+ * @param {Error|string} err 原始錯誤
+ * @return {string} 已遮蔽且限制長度的訊息
+ */
+function getDiagnosticSafeMessage_(err) {
+  var message = String(err && err.message ? err.message : err);
+
+  // 先遮蔽 URL 與 Email，再遮蔽可能是 Token、ID 或 Secret 的長字串。
+  message = message.replace(/https?:\/\/[^\s]+/gi, '[redacted-url]');
+  message = message.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]');
+  message = message.replace(/\b[A-Za-z0-9_-]{20,}\b/g, '[redacted-value]');
+
+  return message.substring(0, 240);
+}
+
+/**
+ * 記錄 auth_test 診斷資訊，不記錄任何登入憑證或身份識別值。
+ *
+ * @param {Object} diagnostic 診斷上下文
+ * @param {Error|string} err 原始錯誤
+ */
+function logAuthDiagnostic_(diagnostic, err) {
+  if (!diagnostic || diagnostic.logged) return;
+
+  diagnostic.logged = true;
+
+  var errorName = String(err && err.name ? err.name : 'Error')
+    .replace(/[^A-Za-z0-9_]/g, '')
+    .substring(0, 80);
+
+  Logger.log('AUTH_DIAGNOSTIC ' + JSON.stringify({
+    diagnosticId: diagnostic.id,
+    stage: diagnostic.stage || 'unknown',
+    applicationCode: getApplicationErrorCode_(err),
+    errorName: errorName,
+    message: getDiagnosticSafeMessage_(err)
+  }));
+}
+
+/**
+ * 執行一個可追蹤的身份驗證步驟。
+ * 發生錯誤時先寫入安全診斷日誌，再保留原始錯誤供既有 API 流程處理。
+ *
+ * @param {Object|null} diagnostic 診斷上下文
+ * @param {string} stage 階段名稱
+ * @param {Function} callback 要執行的步驟
+ * @return {*} callback 的回傳值
+ */
+function runAuthDiagnosticStep_(diagnostic, stage, callback) {
+  if (diagnostic) diagnostic.stage = stage;
+
+  try {
+    return callback();
+  } catch (err) {
+    logAuthDiagnostic_(diagnostic, err);
+    throw err;
+  }
+}
+
+
 // ============================================================
 // 02. Google ID Token 驗證
 // ============================================================
@@ -673,40 +736,72 @@ function getAccessRole_(role) {
  * @param {Object} body POST JSON body
  * @return {Object} 後端驗證後的 principal
  */
-function authenticate(body) {
+function authenticate(body, diagnostic) {
   var idToken = body && body.idToken;
 
   if (typeof idToken !== 'string' || !idToken.trim()) {
     throw new Error('401: Missing ID token');
   }
 
-  var verified = verifyProviderToken(idToken);
-  var identity = findIdentity('GOOGLE', verified.sub);
+  // 每個步驟分開標記，讓後端日誌能精準指出失敗位置。
+  var verified = runAuthDiagnosticStep_(
+    diagnostic,
+    'google_token_verification',
+    function() {
+      return verifyProviderToken(idToken);
+    }
+  );
 
-  if (!identity) {
-    throw new Error('401: Identity is not bound to a member');
-  }
+  var identity = runAuthDiagnosticStep_(
+    diagnostic,
+    'google_identity_lookup',
+    function() {
+      var result = findIdentity('GOOGLE', verified.sub);
 
-  // 身份狀態必須明確為 ACTIVE，空白及其他語系值均拒絕。
-  if (identity.status !== 'ACTIVE') {
-    throw new Error('403: Identity is not active');
-  }
+      if (!result) {
+        throw new Error('401: Identity is not bound to a member');
+      }
 
-  var user = getUserById(identity.userId);
+      // 身份狀態必須明確為 ACTIVE，空白及其他語系值均拒絕。
+      if (result.status !== 'ACTIVE') {
+        throw new Error('403: Identity is not active');
+      }
 
-  if (!user) {
-    throw new Error('403: Member record not found');
-  }
+      return result;
+    }
+  );
 
-  if (user.status !== 'ACTIVE') {
-    throw new Error('403: Member is not active');
-  }
+  var user = runAuthDiagnosticStep_(
+    diagnostic,
+    'member_record_lookup',
+    function() {
+      var result = getUserById(identity.userId);
 
-  var accessRole = getAccessRole_(user.role);
+      if (!result) {
+        throw new Error('403: Member record not found');
+      }
 
-  if (!accessRole) {
-    throw new Error('403: Unsupported member role');
-  }
+      if (result.status !== 'ACTIVE') {
+        throw new Error('403: Member is not active');
+      }
+
+      return result;
+    }
+  );
+
+  var accessRole = runAuthDiagnosticStep_(
+    diagnostic,
+    'role_resolution',
+    function() {
+      var result = getAccessRole_(user.role);
+
+      if (!result) {
+        throw new Error('403: Unsupported member role');
+      }
+
+      return result;
+    }
+  );
 
   return {
     userId: user.userId,
@@ -2518,6 +2613,9 @@ function reviewIdentityRequest_(principal, body) {
  * @return {TextOutput} JSON response
  */
 function doPost(e) {
+  // 只為 auth_test 建立診斷識別碼，避免影響其他 API 行為。
+  var authDiagnostic = null;
+
   try {
     var rawBody = e && e.postData && e.postData.contents
       ? String(e.postData.contents)
@@ -2545,6 +2643,15 @@ function doPost(e) {
     }
 
     var action = String(body.action || '').trim();
+
+    // 診斷識別碼只用來對照 Apps Script 執行記錄，不包含任何使用者資料。
+    if (action === 'auth_test') {
+      authDiagnostic = {
+        id: Utilities.getUuid(),
+        stage: 'request_dispatch',
+        logged: false
+      };
+    }
 
     // 先確認 action 白名單，再進行昂貴的 Token 驗證。
     var allowedActions = [
@@ -2576,7 +2683,7 @@ function doPost(e) {
     }
 
     // 其他管理動作必須以已綁定 Google 身份驗證。
-    var principal = authenticate(body);
+    var principal = authenticate(body, authDiagnostic);
 
     if (action === 'auth_test') {
       return jsonOutput_({
@@ -2634,14 +2741,26 @@ function doPost(e) {
     throw new Error('400: Unsupported action');
 
   } catch (err) {
+    // 若錯誤發生於驗證步驟之外，也留下同一組診斷識別碼。
+    if (authDiagnostic && !authDiagnostic.logged) {
+      authDiagnostic.stage = authDiagnostic.stage || 'request_dispatch';
+      logAuthDiagnostic_(authDiagnostic, err);
+    }
+
     var code = getApplicationErrorCode_(err);
     var safeMessage = getSafeErrorMessage_(err);
-
-    return jsonOutput_({
+    var response = {
       ok: false,
       code: code,
       error: safeMessage
-    });
+    };
+
+    // 僅回傳隨機診斷 ID，讓管理員能找到對應日誌。
+    if (authDiagnostic) {
+      response.diagnosticId = authDiagnostic.id;
+    }
+
+    return jsonOutput_(response);
   }
 }
 
