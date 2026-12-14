@@ -744,7 +744,9 @@
       members.forEach(function (member) {
         const option = document.createElement("option");
         option.value = member.memberId;
-        option.textContent = member.name + "（" + member.memberId + "）";
+        const identityCount = Number(member.activeGoogleIdentityCount || 0);
+        option.textContent = member.name + "（" + member.memberId + "）" +
+          (identityCount > 0 ? " · 已有 " + identityCount + " 個核准 Google 帳號" : " · 尚未綁定");
         identityMemberSelect.appendChild(option);
       });
       identityCreateInviteButton.disabled = false;
