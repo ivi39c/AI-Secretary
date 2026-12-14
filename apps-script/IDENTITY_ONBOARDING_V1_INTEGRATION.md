@@ -1,74 +1,41 @@
 # Identity Onboarding v1.0 整合指南
 
-> 本文件與 `Identity_Onboarding_v1_PATCH.gs` 是候選整合材料。尚未整合到正式 Apps Script、尚未部署、尚未通過 Apps Script 執行環境測試。
+> 本文件記錄 v4.4 Staging 候選整合。完整來源為 `AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs`，由 v4.3 基底與 onboarding 模組整合而成。尚未部署至獨立 Apps Script Staging 專案，也尚未通過 Apps Script 執行環境測試。
 
-## 1. 加入程式碼
+## 1. v4.4 Staging 候選來源
 
-將 `Identity_Onboarding_v1_PATCH.gs` 的函式加入目前 v4.3 Apps Script 專案。此增量模組依賴 v4.3 既有函式：
+使用完整整合檔：
+`apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs`
 
-- `getRequiredConfig_`
-- `verifyProviderToken`
-- `findColumn_`
-- `getUserById`
-- `getAccessRole_`
-- `hashBindingCode_`
-- `jsonOutput_`
-- `authenticate`
+這份檔案已包含：
+- v4.3 原有 Google 身份驗證、權限表授權與 AI Connection 管理功能。
+- 五個 Identity Onboarding API actions。
+- M001 原有身份綁定流程與紀錄。
+- 原有 `apiEnabled=false`、`gatewayEnabled=false` 安全界線。
+- 單一 `doPost(e)` 與單一 `doGet(e)`。
 
-不要刪除或改寫既有 `bindM001GoogleIdentity_`。M001 現有身份紀錄必須保留。
+請在**獨立 Apps Script Staging 專案**建立空白專案後，將完整檔案內容貼入單一 `.gs` 檔案。不要貼回目前正式 v4.3 專案，也不要覆蓋正式部署。
 
-## 2. 更新 doPost action allowlist
+## 2. doPost 路由設計
 
-在 v4.3 `doPost(e)` 的 `allowedActions` 陣列加入：
+五個 onboarding actions 已整合進 v4.4 候選檔：
+- `submit_member_identity_request` 在 `authenticate(body)` 前執行，因為申請人尚未綁定正式身份。
+- `list_bindable_members`、`create_member_binding_code`、`list_pending_identity_requests`、`review_identity_request` 在 `authenticate(body)` 後執行，並由後端再次確認 ADMIN。
+- 前端無法指定 Member_ID、Role、Team_ID 或 Google sub。
+- M001 既有 identity row 不會由 onboarding 流程覆寫。
 
-```javascript
-// 新增成員身份 onboarding actions。
-'list_bindable_members',
-'create_member_binding_code',
-'submit_member_identity_request',
-'list_pending_identity_requests',
-'review_identity_request'
-```
+不要再將 PATCH 檔單獨複製到正式 Apps Script。PATCH 僅作為差異審查來源，完整部署候選以 v4.4 Staging 檔為準。
 
-## 3. 在 authenticate(body) 之前加入成員申請路由
+## 3. Staging 專案設定
 
-放在既有 `bind_google_identity` 與 `redeem_ai_binding_code` 路由附近。這個 action 的使用者尚未完成身份綁定，所以不能先呼叫 `authenticate(body)`。
+Staging 專案需設定與正式 v4.3 相同的必要 Script Properties，至少包含：
+- `SYSTEM_SPREADSHEET_ID`
+- `GOOGLE_OAUTH_CLIENT_ID`
+- v4.3 原有其餘必要設定
 
-```javascript
-// 未綁定成員以自己的 Google ID Token 提出 PENDING 申請。
-if (action === 'submit_member_identity_request') {
-  var identityRequest = submitMemberIdentityRequest_(body);
-  return jsonOutput_({ ok: true, request: identityRequest });
-}
-```
+不要在 GitHub Pages 的 `config.js` 放入任何 Script Properties、Gateway shared secret 或 Token。
 
-## 4. 在 authenticate(body) 之後加入 ADMIN 管理路由
-
-放在既有 `auth_test` 路由之後、`create_ai_binding_code` 路由之前。
-
-```javascript
-// ADMIN 讀取可邀請成員清單。
-if (action === 'list_bindable_members') {
-  return jsonOutput_({ ok: true, result: listBindableMembers_(principal) });
-}
-
-// ADMIN 為指定的既有 ACTIVE 成員建立一次性邀請碼。
-if (action === 'create_member_binding_code') {
-  var memberInvite = createMemberBindingCode_(principal, body);
-  return jsonOutput_({ ok: true, invitation: memberInvite });
-}
-
-// ADMIN 讀取待核准身份申請。
-if (action === 'list_pending_identity_requests') {
-  return jsonOutput_({ ok: true, result: listPendingIdentityRequests_(principal) });
-}
-
-// ADMIN 核准或拒絕身份申請。
-if (action === 'review_identity_request') {
-  var reviewResult = reviewIdentityRequest_(principal, body);
-  return jsonOutput_({ ok: true, review: reviewResult });
-}
-```
+Staging Web App 部署後，才將 Staging URL 設定到獨立測試前端。現有 `config.js` 仍指向正式 v4.3，且 `identityOnboardingEnabled: false`，不可在 Staging 驗收前打開。
 
 ## 5. GitHub Pages Team Portal 前端現況
 
@@ -79,7 +46,7 @@ if (action === 'review_identity_request') {
 - API 回傳資料以 DOM `textContent` 呈現，避免插入不可信 HTML。
 - 舊版 M001 綁定面板不再作為一般登入者的入口。
 
-**重要：**前端已接上預定 action 名稱，但 Apps Script v4.3 的 `doPost` action allowlist 與 routing 尚未整合這些 action。因此目前公開頁面不能完成新成員身份申請。必須完成後端整合、獨立測試部署與驗收後才能啟用。
+**重要：**前端已接上 v4.4 action contract，但公開頁面的 feature flag 仍為 `identityOnboardingEnabled: false`，且 API URL 仍指向正式 v4.3。只有獨立 Staging 部署、瀏覽器與試算表驗收完成後，才可在測試分支調整 Staging URL 與旗標。
 
 ### 後端資料一致性補強
 
