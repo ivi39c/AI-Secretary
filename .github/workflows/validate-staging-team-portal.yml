@@ -1,0 +1,37 @@
+name: Validate Staging Team Portal
+
+on:
+  pull_request:
+    paths:
+      - "staging-team-portal/**"
+      - ".github/workflows/validate-staging-team-portal.yml"
+  push:
+    branches:
+      - "feat/staging-team-portal-pages"
+    paths:
+      - "staging-team-portal/**"
+      - ".github/workflows/validate-staging-team-portal.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: node --check staging-team-portal/app.js
+      - name: Check portal structure and security boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f staging-team-portal/index.html
+          test -f staging-team-portal/styles.css
+          test -f staging-team-portal/config.js
+          grep -q 'submit_member_identity_request' staging-team-portal/app.js
+          grep -q 'list_pending_identity_requests' staging-team-portal/app.js
+          grep -q 'review_identity_request' staging-team-portal/app.js
+          grep -q 'create_member_binding_code' staging-team-portal/app.js
+          grep -q 'apiEnabled: false' staging-team-portal/config.js
+          grep -q 'gatewayEnabled: false' staging-team-portal/config.js
+          ! grep -Eq 'localStorage\.(setItem|getItem|removeItem)|sessionStorage\.(setItem|getItem|removeItem)|document\.cookie[[:space:]]*=' staging-team-portal/app.js
+          ! grep -Eq 'redeem_ai_binding_code|listPeople' staging-team-portal/app.js

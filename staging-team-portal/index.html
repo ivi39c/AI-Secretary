@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4f0">
+  <meta name="description" content="AI Secretary Staging 團隊身份入口">
+  <title>AI Secretary｜團隊加入入口</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <strong>AI Secretary</strong>
+      <span>TEAM PORTAL · STAGING</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+      <h1>讓每一次認識，<br>都有地方好好記錄。</h1>
+      <p>登入 Google，輸入管理員給你的邀請碼，就能申請加入團隊。</p>
+    </section>
+
+    <section class="panel">
+      <h2>登入 Team Portal</h2>
+      <div id="google-signin"></div>
+      <p id="status" class="status" role="status" aria-live="polite">正在準備 Google 登入…</p>
+      <div id="account-panel" class="account" hidden>
+        <span id="account-email"></span>
+        <button id="signout" class="text-button" type="button">登出</button>
+      </div>
+      <button id="auth-test" class="primary" type="button" disabled>管理員身份驗證</button>
+      <p class="hint">一般成員不需要執行管理員驗證，直接在下方輸入邀請碼即可。</p>
+    </section>
+
+    <section id="member-panel" class="panel" hidden>
+      <p class="eyebrow">MEMBER ONBOARDING</p>
+      <h2>加入團隊</h2>
+      <p>輸入管理員提供的邀請碼即可，系統會自動辨識你的成員身份。</p>
+      <label for="member-invite-code">一次性邀請碼</label>
+      <input id="member-invite-code" type="password" autocomplete="one-time-code"
+        autocapitalize="off" spellcheck="false" placeholder="請貼上邀請碼">
+      <button id="member-submit" class="primary" type="button">提交身份綁定申請</button>
+      <p id="member-status" class="status" role="status" aria-live="polite">登入 Google 後即可提交申請。</p>
+      <p class="hint">邀請碼有效 10 分鐘且只能使用一次。提交後需等待管理員核准。</p>
+    </section>
+
+    <section id="admin-panel" class="panel" hidden>
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h2>管理員工作區</h2>
+      <h3>建立成員邀請</h3>
+      <label for="member-select">選擇團隊成員</label>
+      <select id="member-select" disabled>
+        <option value="">正在載入成員清單…</option>
+      </select>
+      <button id="create-invite" class="primary" type="button" disabled>建立一次性邀請碼</button>
+      <div id="invite-panel" hidden>
+        <label for="invite-code">一次性邀請碼</label>
+        <textarea id="invite-code" rows="3" readonly spellcheck="false"></textarea>
+        <button id="copy-invite" class="secondary" type="button">複製邀請碼</button>
+        <p class="hint">請透過可信的私下管道交給指定成員，不要貼在公開頻道。</p>
+      </div>
+
+      <div class="section-divider"></div>
+      <div class="row-heading">
+        <h3>待審核身份申請</h3>
+        <button id="refresh-requests" class="text-button" type="button">重新整理</button>
+      </div>
+      <div id="request-list" class="request-list">
+        <p class="empty-state">登入管理員帳號並完成驗證後載入。</p>
+      </div>
+      <p id="admin-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <footer>
+      <p>身份由 Google 驗證及後端邀請碼決定。管理員核准前不會建立正式身份。CRM 與 AI Gateway 功能仍維持關閉。</p>
+    </footer>
+  </main>
+</body>
+</html>
