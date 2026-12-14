@@ -2901,24 +2901,34 @@ const TEST_PAGE_HTML = `<!DOCTYPE html>
 
 
 /**
- * 手動執行一次，將 PoC 所需的非秘密設定寫入 Script Properties。
+ * v4.4 Staging 專用設定初始化。
  *
- * 注意：
- * - 此函式不應放進 doGet/doPost 自動執行。
- * - OAuth Client ID 與 Spreadsheet ID 不是密碼，但仍屬系統設定。
- * - 執行前請確認 Spreadsheet ID 是正式的系統管理中心文件。
+ * 安全原則：
+ * - 只設定 OAuth Client ID。
+ * - 絕不自動指向正式系統管理中心 Spreadsheet。
+ * - SYSTEM_SPREADSHEET_ID 必須由管理員手動設定為「Staging 試算表副本」。
+ * - 不建立或設定 Gateway shared secret。
+ * - 本函式不會啟用任何 CRM 或 Gateway 功能。
+ *
+ * @return {string} 設定結果
  */
-function setupProperties_() {
+function setupStagingProperties_() {
   var properties = PropertiesService.getScriptProperties();
 
-  properties.setProperties({
-    GOOGLE_OAUTH_CLIENT_ID:
-      '997347364990-casj81nmebojmpo2fvhfgdqsn1dpah38.apps.googleusercontent.com',
-    SYSTEM_SPREADSHEET_ID:
-      '1VZOQ-NpfS4Sn8n0l9JUXj-AQCuQB8wqUGZzsTeYik_M'
-  }, false);
+  properties.setProperty(
+    'GOOGLE_OAUTH_CLIENT_ID',
+    '997347364990-casj81nmebojmpo2fvhfgdqsn1dpah38.apps.googleusercontent.com'
+  );
 
-  return 'Script Properties 已設定 GOOGLE_OAUTH_CLIENT_ID 與 SYSTEM_SPREADSHEET_ID。';
+  var stagingSpreadsheetId = String(
+    properties.getProperty('SYSTEM_SPREADSHEET_ID') || ''
+  ).trim();
+
+  if (!stagingSpreadsheetId) {
+    return '已設定 GOOGLE_OAUTH_CLIENT_ID。請先建立系統管理中心試算表副本，再手動設定 SYSTEM_SPREADSHEET_ID；尚未連接任何試算表。';
+  }
+
+  return '已設定 GOOGLE_OAUTH_CLIENT_ID。SYSTEM_SPREADSHEET_ID 已存在，請確認其指向 Staging 試算表副本。';
 }
 
 
