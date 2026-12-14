@@ -1,0 +1,42 @@
+/* Staging Team Portal 專用樣式，與正式入口隔離。 */
+:root {
+  color-scheme: light;
+  font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #242821;
+  background: #f5f4f0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.shell { width: min(720px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 48px; }
+.topbar { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding-bottom: 20px; border-bottom: 1px solid #deded5; font-size: 14px; }
+.topbar span, .eyebrow, .hint, footer { color: #70766b; }
+.topbar span { font-size: 11px; letter-spacing: .08em; }
+.intro { padding: 44px 0 24px; }
+.eyebrow { font-size: 11px; letter-spacing: .12em; font-weight: 700; }
+h1 { margin: 10px 0; font-size: clamp(30px, 6vw, 42px); letter-spacing: -.04em; }
+.intro p:last-child { max-width: 560px; line-height: 1.8; color: #60665c; }
+.panel { background: #fff; border: 1px solid #e5e5dd; border-radius: 16px; padding: 24px; margin: 16px 0; box-shadow: 0 8px 30px rgb(30 35 25 / 4%); }
+h2 { margin: 0 0 18px; font-size: 20px; }
+label { display: block; margin: 18px 0 8px; font-size: 13px; font-weight: 650; }
+#google-signin { min-height: 42px; }
+.status { min-height: 22px; color: #656b60; font-size: 13px; line-height: 1.6; }
+.status[data-state="success"] { color: #26734d; }
+.status[data-state="error"] { color: #b43e35; }
+.account { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 13px; }
+button, select, textarea { font: inherit; }
+button { border: 0; border-radius: 9px; padding: 12px 16px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.primary { width: 100%; margin-top: 12px; color: #fff; background: #566a50; font-weight: 650; }
+.secondary { margin-top: 10px; color: #34432f; background: #e9eee6; }
+.text-button { padding: 6px 8px; color: #566a50; background: transparent; }
+select, textarea { width: 100%; border: 1px solid #d8dbd2; border-radius: 9px; padding: 12px; background: #fff; }
+textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.output { margin: 16px 0 0; padding: 14px; border-radius: 9px; background: #f4f5f1; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 12px; }
+.hint { font-size: 12px; line-height: 1.7; }
+footer { margin-top: 28px; font-size: 12px; line-height: 1.7; }
+[hidden] { display: none !important; }
+@media (max-width: 520px) {
+  .shell { width: min(100% - 24px, 720px); padding-top: 18px; }
+  .panel { padding: 18px; }
+  .topbar span { text-align: right; }
+}
