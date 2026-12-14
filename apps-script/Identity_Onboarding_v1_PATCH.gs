@@ -493,6 +493,8 @@ function reviewIdentityRequest_(principal, body) {
       }
 
       var placeholderRow = -1;
+      var identityAlreadyWritten = false;
+
       for (var ir = 1; ir < identityRows.length; ir++) {
         var existingSubject = String(identityRows[ir][iiSubject] || '').trim();
         var existingMember = String(identityRows[ir][iiMember] || '').trim();
@@ -500,6 +502,12 @@ function reviewIdentityRequest_(principal, body) {
         var existingStatus = String(identityRows[ir][iiStatus] || '').trim().toUpperCase();
 
         if (existingSubject === subject) {
+          // 允許同一申請在部分寫入後安全重試，但絕不接受綁到其他 Member_ID。
+          if (existingMember === memberId && existingProvider === 'GOOGLE' &&
+              existingStatus === 'ACTIVE') {
+            identityAlreadyWritten = true;
+            continue;
+          }
           throw new Error('409: Google identity is already registered');
         }
 
@@ -514,7 +522,7 @@ function reviewIdentityRequest_(principal, body) {
         }
       }
 
-      if (placeholderRow >= 0) {
+      if (!identityAlreadyWritten && placeholderRow >= 0) {
         identitySheet.getRange(placeholderRow, iiProvider + 1).setValue('GOOGLE');
         identitySheet.getRange(placeholderRow, iiSubject + 1).setValue(subject);
         identitySheet.getRange(placeholderRow, iiStatus + 1).setValue('ACTIVE');
@@ -524,7 +532,7 @@ function reviewIdentityRequest_(principal, body) {
             ' by ' + principal.userId + ' at ' + new Date().toISOString()
           );
         }
-      } else {
+      } else if (!identityAlreadyWritten) {
         var newIdentityRow = new Array(identitySheet.getLastColumn()).fill('');
         newIdentityRow[iiId] = 'ID-' + Utilities.getUuid();
         newIdentityRow[iiMember] = memberId;
