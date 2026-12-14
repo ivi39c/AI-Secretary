@@ -71,3 +71,19 @@ Apps Script 專注提供後端 API、驗證 Token、判斷權限與執行資料�
 - 每次資料請求都必須由後端驗證 ID Token，並依系統權限表執行授權。
 - 公開 Repository 不應包含個人名單、CRM 資料或測試用 ID Token。
 - Staging Web App 即使設定為任何人可存取，也必須由後端驗證 ID Token；在完成安全驗收前不得用於正式 CRM 操作。
+
+## v4.4 Staging 專用身份驗證入口
+
+為避免 Staging 測試誤連正式 v4.3，新增獨立子路徑：
+
+`https://ivi39i.github.io/AI-Secretary/staging-auth-test/`
+
+- `staging-auth-test/index.html`：獨立測試畫面。
+- `staging-auth-test/config.js`：只指向 v4.4 Staging Web App。
+- `staging-auth-test/auth-test.js`：只允許呼叫 `auth_test`。
+- 此入口不提供 CRM、身份邀請、AI Connection 或 Gateway 操作。
+- 原本根目錄的 `config.js` 未修改，正式入口設定保持原樣。
+- Google OAuth Authorized JavaScript Origin 沿用 `https://ivi39i.github.io`。
+
+此子路徑隨 GitHub Pages 的 `main / root` 部署。部署完成後，先以已綁定的 M001 Google 帳號登入，再手動執行 auth_test。
+
