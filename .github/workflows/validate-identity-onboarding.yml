@@ -1,0 +1,31 @@
+name: Validate Identity Onboarding Patch
+
+on:
+  pull_request:
+    paths:
+      - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - ".github/workflows/validate-identity-onboarding.yml"
+  push:
+    branches:
+      - "feat/team-portal-onboarding"
+    paths:
+      - "apps-script/Identity_Onboarding_v1_PATCH.gs"
+      - ".github/workflows/validate-identity-onboarding.yml"
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Apps Script JavaScript syntax
+        run: |
+          # Apps Script 使用 JavaScript 語法；複製成 .js 供 Node parser 檢查。
+          cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding.js
+          node --check /tmp/identity-onboarding.js
