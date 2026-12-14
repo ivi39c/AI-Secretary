@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "app.js"
       - "config.js"
+      - "staging-team-portal/**"
       - ".github/workflows/validate-identity-onboarding.yml"
   push:
     branches:
@@ -38,11 +39,13 @@ jobs:
           cp apps-script/Identity_Onboarding_v1_PATCH.gs /tmp/identity-onboarding-patch.js
           cp apps-script/AI_Secretary_Backend_v4_4_Identity_Onboarding_Staging.gs /tmp/ai-secretary-v4-4-staging.js
           cp app.js /tmp/team-portal-app.js
+          cp staging-team-portal/app.js /tmp/staging-team-portal-app.js
 
           # 驗證候選模組、完整整合版後端與 Team Portal 前端的 JavaScript 語法。
           node --check /tmp/identity-onboarding-patch.js
           node --check /tmp/ai-secretary-v4-4-staging.js
           node --check /tmp/team-portal-app.js
+          node --check /tmp/staging-team-portal-app.js
 
           # 確認整合版只有一組正式 Web App 入口，且五個 onboarding action 均已列入白名單。
           test "$(grep -c '^function doPost(e)' /tmp/ai-secretary-v4-4-staging.js)" -eq 1
