@@ -945,8 +945,20 @@
   identitySubmitButton.addEventListener("click", submitIdentityRequest);
   identityCreateInviteButton.addEventListener("click", createMemberIdentityInvite);
   identityRefreshRequestsButton.addEventListener("click", loadPendingIdentityRequests);
-  identityCopyInviteButton.addEventListener("click", function () {
-    copyAiCredential(identityInviteOutput.value, "身份邀請碼");
+  identityCopyInviteButton.addEventListener("click", async function () {
+    if (!identityInviteOutput.value) {
+      identityAdminStatus.textContent = "目前沒有可複製的身份邀請碼。";
+      identityAdminStatus.dataset.state = "error";
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(identityInviteOutput.value);
+      identityAdminStatus.textContent = "身份邀請碼已複製，請私下提供給指定成員。";
+      identityAdminStatus.dataset.state = "success";
+    } catch (error) {
+      identityAdminStatus.textContent = "瀏覽器拒絕剪貼簿存取，請手動選取邀請碼複製。";
+      identityAdminStatus.dataset.state = "error";
+    }
   });
 
   // 保留舊版 M001 綁定事件，僅供既有回溯頁面使用。
